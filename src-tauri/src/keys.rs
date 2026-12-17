@@ -1,4 +1,4 @@
-//! Windows only. WebView2 swallows keystrokes while a page has focus, so menu
+//! WebView2 swallows keystrokes while a page has focus, so menu
 //! accelerators never fire there. Instead the shortcuts are registered system-wide,
 //! but only while Quill's window is focused (see `set_active`).
 

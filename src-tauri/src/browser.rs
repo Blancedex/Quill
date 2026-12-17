@@ -11,8 +11,6 @@ use tauri::{
 };
 
 const INIT_JS: &str = include_str!("inject.js");
-#[cfg(target_os = "macos")]
-const UA: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
 
 // ---------- helpers ----------
 
@@ -167,20 +165,10 @@ fn create_tab_webview(app: &AppHandle, tab: &Tab, space_id: &str) -> tauri::Resu
             true
         });
 
-    #[cfg(target_os = "macos")]
-    let builder = builder.user_agent(UA);
-    // One isolated cookie/storage profile per space.
-    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    // One isolated cookie/storage profile (WebView2 profile) per space.
     let builder = builder.profile_identifier(
         uuid::Uuid::parse_str(space_id).map(|u| *u.as_bytes()).unwrap_or([0u8; 16]),
     );
-    #[cfg(target_os = "linux")]
-    let builder = match app.path().app_data_dir() {
-        Ok(dir) => builder.data_directory(dir.join("profiles").join(space_id)),
-        Err(_) => builder,
-    };
-    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
-    let _ = space_id;
 
     let (_, w, h) = win_size(app).unwrap_or((window.clone(), 1200.0, 800.0));
     let side = side_width(app);

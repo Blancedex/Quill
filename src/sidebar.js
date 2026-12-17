@@ -10,7 +10,6 @@ let S = null;
 let showSettings = false;
 let confirming = null;
 
-if (/Mac/.test(navigator.platform)) document.body.classList.add('mac');
 if (isPeek) document.body.classList.add('peek');
 
 const $ = (id) => document.getElementById(id);
@@ -148,7 +147,7 @@ function renderSettings() {
     else { confirming = key; renderSettings(); setTimeout(() => { if (confirming === key) { confirming = null; renderSettings(); } }, 3000); }
   }, 'danger');
 
-  box.appendChild(btn('Hide sidebar  ⌘\\', () => invoke('cmd_toggle_sidebar')));
+  box.appendChild(btn('Hide sidebar  Ctrl+\\', () => invoke('cmd_toggle_sidebar')));
   box.appendChild(twice('site', 'Clear site data in this space', () => invoke('cmd_clear_space_data')));
   box.appendChild(twice('hist', 'Clear history', () => invoke('cmd_clear_history')));
   if (S.spaces.length > 1) {

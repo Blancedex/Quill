@@ -8,7 +8,7 @@
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; background: var(--bg); color: var(--fg);
-  font: 13px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  font: 13px/1.3 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   -webkit-user-select: none; user-select: none; overflow: hidden; cursor: default; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 input, select { font: inherit; color: inherit; }
@@ -20,7 +20,6 @@ body.collapsed .panel { display: none; }
 body.collapsed { background: transparent; }
 body.peek .panel { box-shadow: 4px 0 24px rgba(0, 0, 0, .25); }
 .drag { height: 12px; flex: none; }
-body.mac .drag { height: 40px; }
 .bar { display: flex; align-items: center; gap: 2px; margin-bottom: 6px; }
 .bar .grow { flex: 1; }
 .icon { width: 28px; height: 28px; border-radius: 7px; color: var(--dim); font-size: 17px; line-height: 1; }
