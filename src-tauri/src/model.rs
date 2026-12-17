@@ -31,7 +31,7 @@ pub struct Space {
     pub active: Option<u64>,
 }
 
-#[derive(Serialize, Deserialize, Clone)]
+#[derive(Clone, Serialize)]
 pub struct Bookmark {
     pub title: String,
     pub url: String,
@@ -102,7 +102,7 @@ pub struct AppState(pub Mutex<Model>);
 
 // ---------- views sent to the UI ----------
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)] // keep any existing derives, just add Clone
 pub struct TabView {
     pub id: u64,
     pub url: String,
@@ -111,7 +111,7 @@ pub struct TabView {
     pub asleep: bool,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct SpaceView {
     pub name: String,
     pub hue: u16,
