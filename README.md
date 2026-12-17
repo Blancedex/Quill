@@ -67,4 +67,4 @@ Once `.github/workflows/build.yml` is in the repo, every push builds installers 
 - Page tabs are remote webviews with no Tauri IPC. Only the sidebar and command bar can call commands.
 - Per-space profiles: macOS and Windows use `profile_identifier`; Linux uses a data directory per space.
 - Not done yet: find-in-page, tab drag-reorder, native content blocking (`WKContentRuleList`), deleting a space's stored data, Chrome extensions.
-- Linux and Windows are less tested than macOS; expect rough edges.
+- No platform has been run end to end yet. Windows and Linux have had less attention than macOS, so expect rough edges there.
