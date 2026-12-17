@@ -11,7 +11,8 @@ It uses the system webview (WebKit on macOS), so the app is a few MB.
 - Spaces: separate tab groups with isolated cookies and storage (macOS 14+ / Windows)
 - Bookmarks (`⌘D`) and local history, stored as JSON in the app data folder
 - Best-effort ad/tracker blocking (JS-level, see `src-tauri/src/inject.js`)
-- Tabs load lazily; no telemetry
+- Tabs load lazily, and background tabs sleep after 10 idle minutes (configurable): the page is unloaded to free memory and reloads when you click it. Pages playing audio or holding unsaved form input are not exempt, so set it to "never" if that bites
+- No telemetry
 
 ## Windows
 

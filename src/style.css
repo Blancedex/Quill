@@ -37,6 +37,7 @@ body.mac .drag { height: 40px; }
   font-size: 10px; font-weight: 600; color: var(--bg); background: var(--dim); overflow: hidden; }
 .fav img { width: 16px; height: 16px; }
 .row.loading .fav { opacity: .45; }
+.row.asleep .t, .row.asleep .fav { opacity: .5; }
 .new { color: var(--dim); }
 .new kbd { font: 11px inherit; color: var(--dim); margin-left: auto; }
 .list { flex: 1; overflow-y: auto; min-height: 0; }

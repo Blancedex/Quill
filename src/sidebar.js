@@ -40,7 +40,8 @@ function fav(url) {
 }
 
 function row(item, opts) {
-  const r = el('div', 'row' + (opts.active ? ' active' : '') + (opts.loading ? ' loading' : ''));
+  const r = el('div', 'row' + (opts.active ? ' active' : '') + (opts.loading ? ' loading' : '') + (opts.asleep ? ' asleep' : ''));
+  if (opts.asleep) r.title = 'Asleep: reloads when you open it';
   r.appendChild(fav(item.url));
   r.appendChild(el('span', 't', item.title || host(item.url)));
   const x = el('button', 'x', '×');
@@ -64,6 +65,7 @@ function render() {
     list.appendChild(row(t, {
       active: t.id === S.active_tab,
       loading: t.loading,
+      asleep: t.asleep,
       closeTitle: 'Close tab',
       onClick: () => invoke('cmd_activate_tab', { id: t.id }),
       onClose: () => invoke('cmd_close_tab', { id: t.id }),
@@ -121,6 +123,18 @@ function renderSettings() {
   sel.addEventListener('change', () => invoke('cmd_set_engine', { name: sel.value }));
   eng.appendChild(sel);
   box.appendChild(eng);
+
+  const sl = el('label', null, 'Sleep tabs');
+  const ss = document.createElement('select');
+  for (const [v, n] of [[5, 'after 5 min'], [10, 'after 10 min'], [30, 'after 30 min'], [60, 'after 1 hour'], [0, 'never']]) {
+    const o = el('option', null, n);
+    o.value = String(v);
+    if (v === S.sleep_minutes) o.selected = true;
+    ss.appendChild(o);
+  }
+  ss.addEventListener('change', () => invoke('cmd_set_sleep', { minutes: Number(ss.value) }));
+  sl.appendChild(ss);
+  box.appendChild(sl);
 
   const nm = el('label', null, 'Space');
   const inp = document.createElement('input');

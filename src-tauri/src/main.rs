@@ -99,6 +99,7 @@ fn main() {
             browser::cmd_clear_space_data,
             browser::cmd_clear_history,
             browser::cmd_set_engine,
+            browser::cmd_set_sleep,
             browser::cmd_toggle_sidebar,
             browser::cmd_peek,
         ])
@@ -153,6 +154,7 @@ fn main() {
 
             let handle = app.handle().clone();
             browser::bg(&handle, |a| browser::boot(&a));
+            browser::start_sleeper(&handle);
             Ok(())
         })
         .run(tauri::generate_context!())

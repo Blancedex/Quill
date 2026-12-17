@@ -2,9 +2,10 @@
 
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::{HashMap, HashSet},
     path::PathBuf,
     sync::Mutex,
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use url::Url;
 
@@ -51,6 +52,13 @@ pub struct Data {
     pub next_id: u64,
     pub engine: String,
     pub pinned: bool,
+    /// Minutes before a background tab is unloaded; 0 = never.
+    #[serde(default = "default_sleep")]
+    pub sleep_minutes: u64,
+}
+
+fn default_sleep() -> u64 {
+    10
 }
 
 impl Default for Data {
@@ -73,6 +81,7 @@ impl Default for Data {
             next_id: 2,
             engine: "duckduckgo".into(),
             pinned: true,
+            sleep_minutes: default_sleep(),
         }
     }
 }
@@ -82,6 +91,9 @@ pub struct Model {
     pub history: Vec<HistoryItem>,
     pub dir: PathBuf,
     pub zoom: f64,
+    /// Tabs that currently have a live webview.
+    pub awake: HashSet<u64>,
+    pub last_active: HashMap<u64, Instant>,
     /// (mode, prefill) for the command bar that is open or about to open
     pub palette: Option<(String, String)>,
 }
@@ -96,6 +108,7 @@ pub struct TabView {
     pub url: String,
     pub title: String,
     pub loading: bool,
+    pub asleep: bool,
 }
 
 #[derive(Serialize)]
@@ -114,6 +127,7 @@ pub struct Snapshot {
     pub bookmarks: Vec<Bookmark>,
     pub engine: String,
     pub pinned: bool,
+    pub sleep_minutes: u64,
     pub bookmarked: bool,
 }
 
@@ -144,7 +158,15 @@ impl Model {
         let history = read("history.json")
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_default();
-        Model { data, history, dir, zoom: 1.0, palette: None }
+        Model {
+            data,
+            history,
+            dir,
+            zoom: 1.0,
+            awake: HashSet::new(),
+            last_active: HashMap::new(),
+            palette: None,
+        }
     }
 
     fn write_atomic(&self, name: &str, bytes: Vec<u8>) {
@@ -200,6 +222,26 @@ impl Model {
             .find(|t| t.id == id)
     }
 
+    /// Called once a minute: keep the visible tab fresh, return background tabs idle for too long.
+    pub fn tick(&mut self, idle: Duration) -> Vec<u64> {
+        let now = Instant::now();
+        let current = self.space().active;
+        if let Some(id) = current {
+            self.last_active.insert(id, now);
+        }
+        let mut out = vec![];
+        for t in self.data.spaces.iter().flat_map(|s| s.tabs.iter()) {
+            if !self.awake.contains(&t.id) || t.loading || Some(t.id) == current {
+                continue;
+            }
+            let last = self.last_active.get(&t.id).copied().unwrap_or(now);
+            if now.duration_since(last) >= idle {
+                out.push(t.id);
+            }
+        }
+        out
+    }
+
     pub fn add_history(&mut self, url: &str, title: &str) {
         self.history.retain(|h| h.url != url);
         let ts = SystemTime::now()
@@ -232,12 +274,14 @@ impl Model {
                     url: t.url.clone(),
                     title: t.title.clone(),
                     loading: t.loading,
+                    asleep: !self.awake.contains(&t.id),
                 })
                 .collect(),
             active_tab: sp.active,
             bookmarks: self.data.bookmarks.clone(),
             engine: self.data.engine.clone(),
             pinned: self.data.pinned,
+            sleep_minutes: self.data.sleep_minutes,
             bookmarked: active_url
                 .map(|u| self.data.bookmarks.iter().any(|b| b.url == u))
                 .unwrap_or(false),

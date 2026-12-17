@@ -3,6 +3,7 @@
 //! with no IPC at all.
 
 use crate::model::*;
+use std::time::{Duration, Instant};
 use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent, WebviewBuilder};
 use tauri::{
     AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Position, Rect, Size, Url, Webview,
@@ -96,6 +97,10 @@ pub fn sync(app: &AppHandle) {
     layout(app);
     if let Some((tab, _)) = active {
         if let Some(wv) = app.get_webview(&tab_label(tab.id)) {
+            with(app, |m| {
+                m.awake.insert(tab.id);
+                m.last_active.insert(tab.id, Instant::now());
+            });
             let z = with(app, |m| m.zoom);
             let _ = wv.set_zoom(z);
             if app.get_webview("palette").is_none() {
@@ -266,6 +271,10 @@ pub fn close_tab(app: &AppHandle, id: u64) {
         m.save();
         empty
     });
+    with(app, |m| {
+        m.awake.remove(&id);
+        m.last_active.remove(&id);
+    });
     if let Some(wv) = app.get_webview(&tab_label(id)) {
         let _ = wv.close();
     }
@@ -369,6 +378,54 @@ pub fn open_url(app: &AppHandle, url: String) {
         Some(id) => activate_tab(app, id),
         None => open_tab(app, url),
     }
+}
+
+// ---------- tab sleeping ----------
+
+/// Unload background tabs that have been idle: the webview is closed (freeing its
+/// memory) but the tab stays in the sidebar and reloads when it is selected again.
+pub fn sleep_idle(app: &AppHandle) {
+    let ids = with(app, |m| {
+        let mins = m.data.sleep_minutes;
+        if mins == 0 {
+            return vec![];
+        }
+        m.tick(Duration::from_secs(mins * 60))
+    });
+    let mut slept = false;
+    for id in ids {
+        if with(app, |m| m.active_tab_id() == Some(id)) {
+            continue; // the user just switched to it
+        }
+        if let Some(wv) = app.get_webview(&tab_label(id)) {
+            // Single-page apps change URL without a page load, so remember the live one.
+            if let Ok(u) = wv.url() {
+                if u.scheme().starts_with("http") {
+                    with(app, |m| {
+                        if let Some(t) = m.find_tab_mut(id) {
+                            t.url = u.to_string();
+                        }
+                    });
+                }
+            }
+            let _ = wv.close();
+        }
+        with(app, |m| {
+            m.awake.remove(&id);
+        });
+        slept = true;
+    }
+    if slept {
+        with(app, |m| m.save());
+        push_state(app);
+    }
+}
+
+pub fn start_sleeper(app: &AppHandle) {
+    bg(app, |a| loop {
+        std::thread::sleep(Duration::from_secs(60));
+        sleep_idle(&a);
+    });
 }
 
 // ---------- spaces ----------
@@ -676,6 +733,15 @@ pub async fn cmd_clear_history(app: AppHandle) {
 pub async fn cmd_set_engine(app: AppHandle, name: String) {
     with(&app, |m| {
         m.data.engine = name;
+        m.save();
+    });
+    push_state(&app);
+}
+
+#[tauri::command]
+pub async fn cmd_set_sleep(app: AppHandle, minutes: u64) {
+    with(&app, |m| {
+        m.data.sleep_minutes = minutes;
         m.save();
     });
     push_state(&app);
