@@ -27,8 +27,8 @@ It uses each system's own webview (WebKit on macOS, WebView2 on Windows, WebKitG
 Every platform needs Rust, Node 18+ and Python 3, plus the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your OS. Then:
 
 ```sh
-git clone https://github.com/Blancedex/nib quill
-cd quill
+git clone https://github.com/Blancedex/Quill
+cd Quill
 npm install
 python3 tools/make_icon.py   # one-off: makes app-icon.png (or supply your own 1024px PNG)
 npm run icons
