@@ -1,6 +1,6 @@
 //! Windows only. WebView2 swallows keystrokes while a page has focus, so menu
 //! accelerators never fire there. Instead the shortcuts are registered system-wide,
-//! but only while Nib's window is focused (see `set_active`).
+//! but only while Quill's window is focused (see `set_active`).
 
 use crate::browser;
 use std::sync::OnceLock;
@@ -32,7 +32,7 @@ fn table() -> &'static Vec<(Shortcut, &'static str)> {
             .filter_map(|(k, id)| match k.parse::<Shortcut>() {
                 Ok(s) => Some((s, *id)),
                 Err(e) => {
-                    eprintln!("nib: bad shortcut {k}: {e}");
+                    eprintln!("quill: bad shortcut {k}: {e}");
                     None
                 }
             })
@@ -52,7 +52,7 @@ pub fn plugin() -> TauriPlugin<Wry> {
         .build()
 }
 
-/// Register the shortcuts while Nib is focused; release them when it isn't.
+/// Register the shortcuts while Quill is focused; release them when it isn't.
 pub fn set_active(app: &AppHandle, on: bool) {
     let gs = app.global_shortcut();
     for (s, _) in table() {

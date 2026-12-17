@@ -1,8 +1,8 @@
 // Injected into every page at document start. A small, best-effort blocker:
 // it stops requests to well-known ad/tracker hosts and hides common ad slots.
 (() => {
-  if (window.__nibInit) return;
-  Object.defineProperty(window, '__nibInit', { value: true });
+  if (window.__quillInit) return;
+  Object.defineProperty(window, '__quillInit', { value: true });
 
   const BLOCKED = new Set([
     'doubleclick.net', 'googlesyndication.com', 'googleadservices.com', 'adservice.google.com',

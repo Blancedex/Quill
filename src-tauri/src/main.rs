@@ -22,7 +22,7 @@ fn item(app: &impl Manager<Wry>, id: &str, text: &str, acc: &str) -> tauri::Resu
 }
 
 fn build_menu(app: &impl Manager<Wry>) -> tauri::Result<Menu<Wry>> {
-    let app_menu = SubmenuBuilder::new(app, "Nib").about(None).separator();
+    let app_menu = SubmenuBuilder::new(app, "Quill").about(None).separator();
     #[cfg(target_os = "macos")]
     let app_menu = app_menu.hide().hide_others().separator();
     let app_menu = app_menu.quit().build()?;
@@ -121,7 +121,7 @@ fn main() {
             app.manage(AppState(Mutex::new(model)));
 
             let builder = WindowBuilder::new(app, "main")
-                .title("Nib")
+                .title("Quill")
                 .inner_size(1280.0, 820.0)
                 .min_inner_size(720.0, 480.0);
             #[cfg(target_os = "macos")]
@@ -145,7 +145,7 @@ fn main() {
                     Ok(menu) => {
                         app.set_menu(menu)?;
                     }
-                    Err(e) => eprintln!("nib: menu failed: {e}"),
+                    Err(e) => eprintln!("quill: menu failed: {e}"),
                 }
             }
             #[cfg(windows)]
@@ -156,5 +156,5 @@ fn main() {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("error while running Nib");
+        .expect("error while running Quill");
 }

@@ -1,5 +1,5 @@
 // Sidebar UI. Page titles and URLs are untrusted: only ever set via textContent / attributes,
-// never innerHTML, because this webview can call Nib's commands.
+// never innerHTML, because this webview can call Quill's commands.
 const T = window.__TAURI__;
 const invoke = (cmd, args) => T.core.invoke(cmd, args || {});
 const label =

@@ -1,5 +1,5 @@
 //! Tabs are child webviews of one window. The sidebar and the command bar are
-//! Nib's own webviews (local files, with IPC). Page tabs are remote webviews
+//! Quill's own webviews (local files, with IPC). Page tabs are remote webviews
 //! with no IPC at all.
 
 use crate::model::*;
@@ -89,7 +89,7 @@ pub fn sync(app: &AppHandle) {
     if let Some((tab, space_id)) = &active {
         if app.get_webview(&tab_label(tab.id)).is_none() {
             if let Err(e) = create_tab_webview(app, tab, space_id) {
-                eprintln!("nib: could not create tab webview: {e}");
+                eprintln!("quill: could not create tab webview: {e}");
             }
         }
     }
