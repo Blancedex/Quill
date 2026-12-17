@@ -1,0 +1,66 @@
+:root {
+  --bg: #f3f3f0; --fg: #1c1c1e; --dim: #8a8a8e; --hover: #e7e7e3; --active: #dcdcd7;
+  --line: #deded9; --accent: #3478f6;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #1c1c1e; --fg: #ececec; --dim: #8e8e93; --hover: #2a2a2d; --active: #36363a; --line: #2e2e31; }
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: var(--bg); color: var(--fg);
+  font: 13px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  -webkit-user-select: none; user-select: none; overflow: hidden; cursor: default; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+input, select { font: inherit; color: inherit; }
+.hidden { display: none !important; }
+
+/* ---- sidebar ---- */
+.panel { display: flex; flex-direction: column; height: 100%; padding: 0 8px 8px; border-right: 1px solid var(--line); }
+body.collapsed .panel { display: none; }
+body.collapsed { background: transparent; }
+body.peek .panel { box-shadow: 4px 0 24px rgba(0, 0, 0, .25); }
+.drag { height: 12px; flex: none; }
+body.mac .drag { height: 40px; }
+.bar { display: flex; align-items: center; gap: 2px; margin-bottom: 6px; }
+.bar .grow { flex: 1; }
+.icon { width: 28px; height: 28px; border-radius: 7px; color: var(--dim); font-size: 17px; line-height: 1; }
+.icon:hover { background: var(--hover); color: var(--fg); }
+.icon.on { color: var(--accent); }
+.row { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-radius: 8px; flex: none; }
+.row:hover { background: var(--hover); }
+.row.active { background: var(--active); }
+.row .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .x { display: none; width: 20px; height: 20px; border-radius: 5px; color: var(--dim); }
+.row:hover .x { display: block; }
+.row .x:hover { background: var(--line); color: var(--fg); }
+.fav { width: 16px; height: 16px; flex: none; border-radius: 4px; display: grid; place-items: center;
+  font-size: 10px; font-weight: 600; color: var(--bg); background: var(--dim); overflow: hidden; }
+.fav img { width: 16px; height: 16px; }
+.row.loading .fav { opacity: .45; }
+.new { color: var(--dim); }
+.new kbd { font: 11px inherit; color: var(--dim); margin-left: auto; }
+.list { flex: 1; overflow-y: auto; min-height: 0; }
+.list::-webkit-scrollbar { width: 0; }
+.label { margin: 12px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); }
+.foot { display: flex; align-items: center; gap: 8px; padding: 8px 4px 0; border-top: 1px solid var(--line); flex: none; }
+.dots { display: flex; gap: 7px; flex: 1; align-items: center; }
+.dot { width: 10px; height: 10px; border-radius: 50%; opacity: .45; padding: 0; }
+.dot.cur { opacity: 1; box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px currentColor; }
+.dot.add { background: none; border: 1px dashed var(--dim); opacity: 1; }
+.settings { padding: 10px 4px 2px; display: flex; flex-direction: column; gap: 8px; flex: none; }
+.settings label { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--dim); }
+.settings input, .settings select { background: var(--hover); border: 0; border-radius: 6px; padding: 4px 6px; width: 120px; -webkit-user-select: text; user-select: text; }
+.settings .btn { text-align: left; padding: 5px 6px; border-radius: 6px; background: var(--hover); }
+.settings .btn:hover { background: var(--active); }
+.settings .danger { color: #e5484d; }
+
+/* ---- command bar ---- */
+body.palette { background: var(--bg); border: 1px solid var(--line); }
+.pal { display: flex; flex-direction: column; height: 100%; }
+.pal input { width: 100%; padding: 16px 18px; font-size: 18px; background: none; border: 0; outline: 0; border-bottom: 1px solid var(--line); -webkit-user-select: text; user-select: text; }
+.pal .results { flex: 1; overflow-y: auto; padding: 6px; }
+.pal .res { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border-radius: 8px; }
+.pal .res.sel { background: var(--active); }
+.pal .res .t { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pal .res .u { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); }
+.pal .res .k { font-size: 11px; color: var(--dim); flex: none; }

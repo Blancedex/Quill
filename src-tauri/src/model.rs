@@ -1,0 +1,328 @@
+//! Browser state: spaces, tabs, bookmarks, history. Persisted as small JSON files.
+
+use serde::{Deserialize, Serialize};
+use std::{
+    path::PathBuf,
+    sync::Mutex,
+    time::{SystemTime, UNIX_EPOCH},
+};
+use url::Url;
+
+pub const SIDEBAR_W: f64 = 232.0;
+pub const EDGE_W: f64 = 8.0;
+const HISTORY_CAP: usize = 3000;
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct Tab {
+    pub id: u64,
+    pub url: String,
+    pub title: String,
+    #[serde(skip)]
+    pub loading: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct Space {
+    pub id: String, // UUID: also the isolated cookie/storage profile id
+    pub name: String,
+    pub hue: u16,
+    pub tabs: Vec<Tab>,
+    pub active: Option<u64>,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct Bookmark {
+    pub title: String,
+    pub url: String,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct HistoryItem {
+    pub title: String,
+    pub url: String,
+    pub ts: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct Data {
+    pub spaces: Vec<Space>,
+    pub current: usize,
+    pub bookmarks: Vec<Bookmark>,
+    pub next_id: u64,
+    pub engine: String,
+    pub pinned: bool,
+}
+
+impl Default for Data {
+    fn default() -> Self {
+        Data {
+            spaces: vec![Space {
+                id: uuid::Uuid::new_v4().to_string(),
+                name: "Home".into(),
+                hue: 215,
+                tabs: vec![Tab {
+                    id: 1,
+                    url: "https://duckduckgo.com/".into(),
+                    title: "duckduckgo.com".into(),
+                    loading: false,
+                }],
+                active: Some(1),
+            }],
+            current: 0,
+            bookmarks: vec![],
+            next_id: 2,
+            engine: "duckduckgo".into(),
+            pinned: true,
+        }
+    }
+}
+
+pub struct Model {
+    pub data: Data,
+    pub history: Vec<HistoryItem>,
+    pub dir: PathBuf,
+    pub zoom: f64,
+    /// (mode, prefill) for the command bar that is open or about to open
+    pub palette: Option<(String, String)>,
+}
+
+pub struct AppState(pub Mutex<Model>);
+
+// ---------- views sent to the UI ----------
+
+#[derive(Serialize)]
+pub struct TabView {
+    pub id: u64,
+    pub url: String,
+    pub title: String,
+    pub loading: bool,
+}
+
+#[derive(Serialize)]
+pub struct SpaceView {
+    pub name: String,
+    pub hue: u16,
+    pub count: usize,
+}
+
+#[derive(Serialize)]
+pub struct Snapshot {
+    pub spaces: Vec<SpaceView>,
+    pub current: usize,
+    pub tabs: Vec<TabView>,
+    pub active_tab: Option<u64>,
+    pub bookmarks: Vec<Bookmark>,
+    pub engine: String,
+    pub pinned: bool,
+    pub bookmarked: bool,
+}
+
+#[derive(Serialize)]
+pub struct PaletteInit {
+    pub mode: String,
+    pub prefill: String,
+}
+
+#[derive(Serialize)]
+pub struct Item {
+    pub kind: &'static str, // "tab" | "bookmark" | "history"
+    pub title: String,
+    pub url: String,
+    pub tab_id: Option<u64>,
+}
+
+impl Model {
+    pub fn load(dir: PathBuf) -> Model {
+        let read = |name: &str| std::fs::read(dir.join(name)).ok();
+        let mut data: Data = read("state.json")
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default();
+        if data.spaces.is_empty() {
+            data = Data::default();
+        }
+        data.current = data.current.min(data.spaces.len() - 1);
+        let history = read("history.json")
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default();
+        Model { data, history, dir, zoom: 1.0, palette: None }
+    }
+
+    fn write_atomic(&self, name: &str, bytes: Vec<u8>) {
+        let tmp = self.dir.join(format!("{name}.tmp"));
+        if std::fs::write(&tmp, bytes).is_ok() {
+            let _ = std::fs::rename(tmp, self.dir.join(name));
+        }
+    }
+
+    pub fn save(&self) {
+        if let Ok(b) = serde_json::to_vec(&self.data) {
+            self.write_atomic("state.json", b);
+        }
+    }
+
+    pub fn save_history(&self) {
+        if let Ok(b) = serde_json::to_vec(&self.history) {
+            self.write_atomic("history.json", b);
+        }
+    }
+
+    pub fn new_id(&mut self) -> u64 {
+        let id = self.data.next_id;
+        self.data.next_id += 1;
+        id
+    }
+
+    pub fn space(&self) -> &Space {
+        &self.data.spaces[self.data.current]
+    }
+
+    pub fn space_mut(&mut self) -> &mut Space {
+        let i = self.data.current;
+        &mut self.data.spaces[i]
+    }
+
+    pub fn active_tab_id(&self) -> Option<u64> {
+        self.space().active
+    }
+
+    /// The active tab and the id of the space it lives in.
+    pub fn active_tab_with_space(&self) -> Option<(Tab, String)> {
+        let sp = self.space();
+        let id = sp.active?;
+        sp.tabs.iter().find(|t| t.id == id).map(|t| (t.clone(), sp.id.clone()))
+    }
+
+    pub fn find_tab_mut(&mut self, id: u64) -> Option<&mut Tab> {
+        self.data
+            .spaces
+            .iter_mut()
+            .flat_map(|s| s.tabs.iter_mut())
+            .find(|t| t.id == id)
+    }
+
+    pub fn add_history(&mut self, url: &str, title: &str) {
+        self.history.retain(|h| h.url != url);
+        let ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        self.history.push(HistoryItem { title: title.to_string(), url: url.to_string(), ts });
+        if self.history.len() > HISTORY_CAP {
+            let extra = self.history.len() - HISTORY_CAP;
+            self.history.drain(..extra);
+        }
+    }
+
+    pub fn snapshot(&self) -> Snapshot {
+        let sp = self.space();
+        let active_url = self.active_tab_with_space().map(|(t, _)| t.url);
+        Snapshot {
+            spaces: self
+                .data
+                .spaces
+                .iter()
+                .map(|s| SpaceView { name: s.name.clone(), hue: s.hue, count: s.tabs.len() })
+                .collect(),
+            current: self.data.current,
+            tabs: sp
+                .tabs
+                .iter()
+                .map(|t| TabView {
+                    id: t.id,
+                    url: t.url.clone(),
+                    title: t.title.clone(),
+                    loading: t.loading,
+                })
+                .collect(),
+            active_tab: sp.active,
+            bookmarks: self.data.bookmarks.clone(),
+            engine: self.data.engine.clone(),
+            pinned: self.data.pinned,
+            bookmarked: active_url
+                .map(|u| self.data.bookmarks.iter().any(|b| b.url == u))
+                .unwrap_or(false),
+        }
+    }
+
+    /// Command-bar results: open tabs of this space, then bookmarks, then history.
+    pub fn palette_query(&self, q: &str) -> Vec<Item> {
+        let words: Vec<String> = q.to_lowercase().split_whitespace().map(String::from).collect();
+        let hit = |title: &str, url: &str| {
+            let hay = format!("{} {}", title.to_lowercase(), url.to_lowercase());
+            words.iter().all(|w| hay.contains(w.as_str()))
+        };
+        let mut out: Vec<Item> = Vec::new();
+        let mut seen: Vec<String> = Vec::new();
+        let mut push = |out: &mut Vec<Item>, it: Item| {
+            if out.len() < 8 && !seen.contains(&it.url) {
+                seen.push(it.url.clone());
+                out.push(it);
+            }
+        };
+        for t in &self.space().tabs {
+            if hit(&t.title, &t.url) {
+                push(&mut out, Item { kind: "tab", title: t.title.clone(), url: t.url.clone(), tab_id: Some(t.id) });
+            }
+        }
+        for b in &self.data.bookmarks {
+            if hit(&b.title, &b.url) {
+                push(&mut out, Item { kind: "bookmark", title: b.title.clone(), url: b.url.clone(), tab_id: None });
+            }
+        }
+        if !words.is_empty() {
+            for h in self.history.iter().rev() {
+                if hit(&h.title, &h.url) {
+                    push(&mut out, Item { kind: "history", title: h.title.clone(), url: h.url.clone(), tab_id: None });
+                }
+            }
+        }
+        out
+    }
+}
+
+// ---------- input -> URL ----------
+
+pub fn host_of(url: &str) -> String {
+    Url::parse(url)
+        .ok()
+        .and_then(|u| u.host_str().map(|h| h.trim_start_matches("www.").to_string()))
+        .unwrap_or_else(|| url.to_string())
+}
+
+fn engine_base(engine: &str) -> &'static str {
+    match engine {
+        "google" => "https://www.google.com/search",
+        "brave" => "https://search.brave.com/search",
+        "kagi" => "https://kagi.com/search",
+        _ => "https://duckduckgo.com/",
+    }
+}
+
+/// A typed address becomes a URL; anything else becomes a search.
+pub fn resolve_input(input: &str, engine: &str) -> Option<Url> {
+    let s = input.trim();
+    if s.is_empty() {
+        return None;
+    }
+    if let Ok(u) = Url::parse(s) {
+        if matches!(u.scheme(), "http" | "https") && u.has_host() {
+            return Some(u);
+        }
+    }
+    let looks_like_host = !s.contains(char::is_whitespace)
+        && (s.contains('.') || s.starts_with("localhost"))
+        && !s.starts_with('.')
+        && !s.ends_with('.');
+    if looks_like_host {
+        if let Ok(u) = Url::parse(&format!("https://{s}")) {
+            if let Some(h) = u.host_str() {
+                let local = h == "localhost" || h.parse::<std::net::IpAddr>().is_ok();
+                if local {
+                    return Url::parse(&format!("http://{s}")).ok();
+                }
+                return Some(u);
+            }
+        }
+    }
+    Url::parse_with_params(engine_base(engine), &[("q", s)]).ok()
+}

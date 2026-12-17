@@ -1,0 +1,7 @@
+node_modules/
+src-tauri/target/
+src-tauri/gen/
+src-tauri/icons/
+app-icon.png
+package-lock.json
+.DS_Store

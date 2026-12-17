@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "IPC for Nib's own UI webviews only. Remote pages (tabs) get no capabilities.",
+  "windows": ["main"],
+  "webviews": ["sidebar", "peek", "palette"],
+  "permissions": ["core:default", "core:window:allow-start-dragging"]
+}

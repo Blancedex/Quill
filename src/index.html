@@ -1,0 +1,28 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside class="panel">
+    <div class="drag" data-tauri-drag-region></div>
+    <div class="bar">
+      <button class="icon" id="back" title="Back">‹</button>
+      <button class="icon" id="forward" title="Forward">›</button>
+      <button class="icon" id="reload" title="Reload">↻</button>
+      <span class="grow"></span>
+      <button class="icon" id="star" title="Bookmark this page">☆</button>
+    </div>
+    <button class="row new" id="new"><span>＋</span><span class="t">New Tab</span><kbd>⌘T</kbd></button>
+    <div class="list" id="list"></div>
+    <div class="settings hidden" id="settings"></div>
+    <div class="foot">
+      <div class="dots" id="dots"></div>
+      <button class="icon" id="gear" title="Settings">⋯</button>
+    </div>
+  </aside>
+  <script src="sidebar.js"></script>
+</body>
+</html>

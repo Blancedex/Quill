@@ -1,0 +1,38 @@
+# Nib
+
+A minimal, light browser for macOS (also builds on Windows/Linux) made with [Tauri 2](https://tauri.app).
+It uses the system webview (WebKit on macOS), so the app is a few MB.
+
+**Features**
+- Vertical tab sidebar that auto-hides (hover the left edge to peek, `⌘\` to toggle)
+- Command bar: `⌘T` new tab, `⌘L` edit address; searches open tabs, bookmarks and history
+- Spaces: separate tab groups with isolated cookies and storage (macOS 14+ / Windows)
+- Bookmarks (`⌘D`) and local history, stored as JSON in the app data folder
+- Best-effort ad/tracker blocking (JS-level, see `src-tauri/src/inject.js`)
+- Tabs load lazily; no telemetry
+
+## Run
+
+Prerequisites: Rust, Node 18+, and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your OS.
+
+```sh
+npm install
+python3 tools/make_icon.py && npm run icons   # one-off: generate app icons (or use your own 1024px PNG)
+npm run dev
+npm run build                                 # release bundle
+```
+
+## Layout
+
+| Path | What it is |
+| --- | --- |
+| `src-tauri/src/main.rs` | window, menu and shortcuts, command registration |
+| `src-tauri/src/browser.rs` | tab webviews, layout, spaces, command bar, IPC commands |
+| `src-tauri/src/model.rs` | state, persistence, URL-or-search resolution |
+| `src-tauri/src/inject.js` | ad/tracker blocker injected into pages |
+| `src/` | sidebar and command-bar UI (plain HTML/CSS/JS, no bundler) |
+
+## Notes
+- Page tabs are remote webviews with no Tauri IPC. Only the sidebar and command bar can call commands.
+- Per-space profiles: macOS and Windows use `profile_identifier`; Linux uses a data directory per space.
+- Not done yet: find-in-page, tab drag-reorder, native content blocking (`WKContentRuleList`), deleting a space's stored data, Chrome extensions.
