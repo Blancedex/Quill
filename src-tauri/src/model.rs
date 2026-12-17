@@ -118,7 +118,7 @@ pub struct SpaceView {
     pub count: usize,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct Snapshot {
     pub spaces: Vec<SpaceView>,
     pub current: usize,
