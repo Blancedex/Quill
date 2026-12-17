@@ -11,7 +11,22 @@ It uses the system webview (WebKit on macOS), so the app is a few MB.
 - Best-effort ad/tracker blocking (JS-level, see `src-tauri/src/inject.js`)
 - Tabs load lazily; no telemetry
 
-## Run
+## Windows
+
+Prerequisites: Rust (MSVC toolchain), Node 18+, Python 3, Visual Studio Build Tools with the "Desktop development with C++" workload, and the WebView2 runtime (preinstalled on Windows 11).
+
+```
+npm install
+python tools/make_icon.py
+npm run icons
+npm run dev
+```
+
+No local toolchain? Every push builds an installer in GitHub Actions: open the **Actions** tab, pick the latest run, and download the `nib-windows-latest` artifact (`.exe` / `.msi`). Mac builds appear as `nib-macos-latest`.
+
+Windows differences: there is no menu bar. Shortcuts are `Ctrl` instead of `⌘`, registered system-wide only while Nib is focused (`src-tauri/src/keys.rs`), because WebView2 swallows keys when a page has focus. The native title bar is kept.
+
+## Run (macOS / Linux)
 
 Prerequisites: Rust, Node 18+, and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your OS.
 
@@ -27,6 +42,7 @@ npm run build                                 # release bundle
 | Path | What it is |
 | --- | --- |
 | `src-tauri/src/main.rs` | window, menu and shortcuts, command registration |
+| `src-tauri/src/keys.rs` | Windows-only keyboard shortcuts |
 | `src-tauri/src/browser.rs` | tab webviews, layout, spaces, command bar, IPC commands |
 | `src-tauri/src/model.rs` | state, persistence, URL-or-search resolution |
 | `src-tauri/src/inject.js` | ad/tracker blocker injected into pages |

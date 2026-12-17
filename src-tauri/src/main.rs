@@ -1,6 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![cfg_attr(windows, allow(dead_code, unused_imports))]
 
 mod browser;
+#[cfg(windows)]
+mod keys;
 mod model;
 
 use model::{AppState, Model, EDGE_W, SIDEBAR_W};
@@ -68,7 +71,10 @@ fn build_menu(app: &impl Manager<Wry>) -> tauri::Result<Menu<Wry>> {
 }
 
 fn main() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(windows)]
+    let builder = builder.plugin(keys::plugin());
+    builder
         .invoke_handler(tauri::generate_handler![
             browser::get_state,
             browser::palette_init,
@@ -98,8 +104,11 @@ fn main() {
         ])
         .on_window_event(|window, event| {
             if window.label() == "main" {
-                if let tauri::WindowEvent::Resized(_) = event {
-                    browser::layout(window.app_handle());
+                match event {
+                    tauri::WindowEvent::Resized(_) => browser::layout(window.app_handle()),
+                    #[cfg(windows)]
+                    tauri::WindowEvent::Focused(on) => keys::set_active(window.app_handle(), *on),
+                    _ => {}
                 }
             }
         })
@@ -129,12 +138,18 @@ fn main() {
                 LogicalSize::new(side, size.height),
             )?;
 
-            match build_menu(app) {
-                Ok(menu) => {
-                    app.set_menu(menu)?;
+            // Windows uses system-wide shortcuts instead of a menu bar (see keys.rs).
+            #[cfg(not(windows))]
+            {
+                match build_menu(app) {
+                    Ok(menu) => {
+                        app.set_menu(menu)?;
+                    }
+                    Err(e) => eprintln!("nib: menu failed: {e}"),
                 }
-                Err(e) => eprintln!("nib: menu failed: {e}"),
             }
+            #[cfg(windows)]
+            keys::set_active(app.handle(), true);
 
             let handle = app.handle().clone();
             browser::bg(&handle, |a| browser::boot(&a));
