@@ -11,6 +11,7 @@ use tauri::{
 };
 
 const INIT_JS: &str = include_str!("inject.js");
+const START_URL: &str = "https://duckduckgo.com/";
 
 // ---------- helpers ----------
 
@@ -78,7 +79,8 @@ pub fn layout(app: &AppHandle) {
     }
     if let Some(p) = app.get_webview("palette") {
         let pw = (w - 40.0).min(640.0);
-        let _ = p.set_bounds(rect((w - pw) / 2.0, 64.0, pw, 360.0));
+        let ph = with(app, |m| m.palette_h);
+        let _ = p.set_bounds(rect((w - pw) / 2.0, 64.0, pw, ph));
     }
 }
 
@@ -111,9 +113,10 @@ pub fn sync(app: &AppHandle) {
 
 pub fn boot(app: &AppHandle) {
     let empty = with(app, |m| m.space().tabs.is_empty());
-    sync(app);
     if empty {
-        open_palette(app, "new");
+        open_tab(app, START_URL.to_string());
+    } else {
+        sync(app);
     }
 }
 
@@ -264,11 +267,13 @@ pub fn close_tab(app: &AppHandle, id: u64) {
         m.last_active.remove(&id);
     });
     if let Some(wv) = app.get_webview(&tab_label(id)) {
+        let _ = wv.hide();
         let _ = wv.close();
     }
     sync(app);
     if empty {
-        open_palette(app, "new");
+        // Never leave a blank window behind: fall back to the start page.
+        open_tab(app, START_URL.to_string());
     }
 }
 
@@ -426,9 +431,10 @@ pub fn switch_space(app: &AppHandle, i: usize) {
         }
         m.space().tabs.is_empty()
     });
-    sync(app);
     if empty {
-        open_palette(app, "new");
+        open_tab(app, START_URL.to_string());
+    } else {
+        sync(app);
     }
 }
 
@@ -454,8 +460,7 @@ pub fn add_space(app: &AppHandle, name: String) {
         m.data.current = n;
         m.save();
     });
-    sync(app);
-    open_palette(app, "new");
+    open_tab(app, START_URL.to_string());
 }
 
 pub fn rename_space(app: &AppHandle, i: usize, name: String) {
@@ -534,11 +539,15 @@ pub fn open_palette(app: &AppHandle, mode: &str) {
     } else {
         String::new()
     };
-    with(app, |m| m.palette = Some((mode.to_string(), prefill)));
+    let ph = with(app, |m| {
+        m.palette = Some((mode.to_string(), prefill));
+        m.palette_h = 72.0;
+        m.palette_h
+    });
     if let Some((win, w, _)) = win_size(app) {
         let pw = (w - 40.0).min(640.0);
         let b = WebviewBuilder::new("palette", WebviewUrl::App("palette.html".into()));
-        if let Ok(wv) = win.add_child(b, LogicalPosition::new((w - pw) / 2.0, 64.0), LogicalSize::new(pw, 360.0)) {
+        if let Ok(wv) = win.add_child(b, LogicalPosition::new((w - pw) / 2.0, 64.0), LogicalSize::new(pw, ph)) {
             let _ = wv.set_focus();
         }
     }
@@ -627,6 +636,12 @@ pub async fn palette_open(app: AppHandle, url: String, tab_id: Option<u64>, mode
             Err(_) => {}
         },
     }
+}
+
+#[tauri::command]
+pub async fn palette_resize(app: AppHandle, height: f64) {
+    with(&app, |m| m.palette_h = height.clamp(60.0, 460.0));
+    layout(&app);
 }
 
 #[tauri::command]

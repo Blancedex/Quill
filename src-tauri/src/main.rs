@@ -20,6 +20,7 @@ fn main() {
             browser::palette_submit,
             browser::palette_open,
             browser::palette_close,
+            browser::palette_resize,
             browser::cmd_new_tab,
             browser::cmd_open_location,
             browser::cmd_activate_tab,

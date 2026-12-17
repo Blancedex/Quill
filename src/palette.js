@@ -10,6 +10,7 @@ let items = [];
 let sel = 0; // 0 = what you typed, 1.. = suggestions
 let ready = false;
 let seq = 0;
+let lastH = 0;
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -40,6 +41,8 @@ function render() {
     d.addEventListener('click', () => choose(r));
     box.appendChild(d);
   });
+  const h = 58 + (rows.length ? rows.length * 40 + 12 : 0);
+  if (h !== lastH) { lastH = h; invoke('palette_resize', { height: h }); }
 }
 
 function currentRows() {

@@ -91,6 +91,8 @@ pub struct Model {
     pub history: Vec<HistoryItem>,
     pub dir: PathBuf,
     pub zoom: f64,
+    /// Current height (logical px) of the command bar; it shrinks to fit its results.
+    pub palette_h: f64,
     /// Tabs that currently have a live webview.
     pub awake: HashSet<u64>,
     pub last_active: HashMap<u64, Instant>,
@@ -163,6 +165,7 @@ impl Model {
             history,
             dir,
             zoom: 1.0,
+            palette_h: 72.0,
             awake: HashSet::new(),
             last_active: HashMap::new(),
             palette: None,
@@ -313,11 +316,9 @@ impl Model {
                 push(&mut out, Item { kind: "bookmark", title: b.title.clone(), url: b.url.clone(), tab_id: None });
             }
         }
-        if !words.is_empty() {
-            for h in self.history.iter().rev() {
-                if hit(&h.title, &h.url) {
-                    push(&mut out, Item { kind: "history", title: h.title.clone(), url: h.url.clone(), tab_id: None });
-                }
+        for h in self.history.iter().rev() {
+            if hit(&h.title, &h.url) {
+                push(&mut out, Item { kind: "history", title: h.title.clone(), url: h.url.clone(), tab_id: None });
             }
         }
         out
