@@ -31,7 +31,7 @@ pub struct Space {
     pub active: Option<u64>,
 }
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Bookmark {
     pub title: String,
     pub url: String,
