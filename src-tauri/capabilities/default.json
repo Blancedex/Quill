@@ -3,6 +3,6 @@
   "identifier": "default",
   "description": "IPC for Quill's own UI webviews only. Remote pages (tabs) get no capabilities.",
   "windows": ["main"],
-  "webviews": ["sidebar", "peek", "palette"],
+  "webviews": ["sidebar", "peek", "palette", "strip", "edge-l", "edge-r", "edge-b"],
   "permissions": ["core:default", "core:window:allow-start-dragging"]
 }

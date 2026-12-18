@@ -1,0 +1,44 @@
+:root {
+  --bg: #1c1c1e; --fg: #ececec; --dim: #8e8e93; --hover: #2a2a2d; --pill: #262628; --pill-hover: #2f2f32;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: var(--bg); color: var(--fg);
+  font: 13px/1.3 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  -webkit-user-select: none; user-select: none; overflow: hidden; cursor: default; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+
+#strip { position: relative; display: flex; align-items: center; height: 100%; padding-left: 10px; }
+.nav { display: flex; align-items: center; gap: 2px; }
+
+.ib { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: var(--fg); opacity: .65; }
+.ib:hover:not(:disabled) { background: var(--hover); opacity: 1; }
+.ib:disabled { opacity: .25; cursor: default; }
+.ib svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ib.on { opacity: 1; }
+.ib.on svg { fill: currentColor; }
+
+#pill { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(420px, 38vw); height: 28px; padding: 0 14px; border-radius: 999px;
+  background: var(--pill); color: var(--dim); text-align: center; transition: background .15s, color .15s; }
+#pill:hover { background: var(--pill-hover); color: var(--fg); }
+#urltext { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.right { margin-left: auto; display: flex; align-items: center; height: 100%; }
+.win { display: flex; height: 100%; margin-left: 6px; }
+.wb { width: 46px; height: 100%; display: grid; place-items: center; color: var(--fg); opacity: .75; }
+.wb:hover { background: var(--hover); opacity: 1; }
+.wb.close:hover { background: #e81123; color: #fff; }
+.wb svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1; }
+.wb .rest { display: none; }
+body.max .wb .rest { display: block; }
+body.max .wb .full { display: none; }
+
+/* Invisible grips for resizing the window by its top edge and top corners (no native frame). */
+.rz { position: absolute; z-index: 5; }
+.rz-t { top: 0; left: 10px; right: 10px; height: 4px; cursor: ns-resize; }
+.rz-l { left: 0; top: 10px; bottom: 0; width: 4px; cursor: ew-resize; }
+.rz-r { right: 0; top: 10px; bottom: 0; width: 4px; cursor: ew-resize; }
+.rz-tl { top: 0; left: 0; width: 10px; height: 10px; cursor: nwse-resize; }
+.rz-tr { top: 0; right: 0; width: 10px; height: 10px; cursor: nesw-resize; }
+body.max .rz { display: none; }
