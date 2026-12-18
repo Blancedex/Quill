@@ -65,9 +65,6 @@ function render() {
   if (!S) return;
   document.body.classList.toggle('collapsed', !S.pinned && !isPeek);
 
-  $('star').textContent = S.bookmarked ? '★' : '☆';
-  $('star').classList.toggle('on', S.bookmarked);
-
   const list = $('list');
   list.replaceChildren();
   for (const t of S.tabs) {
@@ -166,10 +163,6 @@ function renderSettings() {
   }
 }
 
-$('back').addEventListener('click', () => invoke('cmd_back'));
-$('forward').addEventListener('click', () => invoke('cmd_forward'));
-$('reload').addEventListener('click', () => invoke('cmd_reload'));
-$('star').addEventListener('click', () => invoke('cmd_toggle_bookmark'));
 $('new').addEventListener('click', () => invoke('cmd_new_tab'));
 $('gear').addEventListener('click', () => { showSettings = !showSettings; renderSettings(); });
 
