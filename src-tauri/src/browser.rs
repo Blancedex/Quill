@@ -1,6 +1,6 @@
 //! Tabs are child webviews of one window. The sidebar and the command bar are
 //! Quill's own webviews (local files, with IPC). Page tabs are remote webviews
-//! with no IPC at all.
+//! with no IPC at all. A Home tab is also a local webview (home.html).
 
 use crate::model::*;
 use std::time::{Duration, Instant};
@@ -11,7 +11,6 @@ use tauri::{
 };
 
 const INIT_JS: &str = include_str!("inject.js");
-const START_URL: &str = "https://duckduckgo.com/";
 
 // ---------- helpers ----------
 
@@ -114,7 +113,7 @@ pub fn sync(app: &AppHandle) {
 pub fn boot(app: &AppHandle) {
     let empty = with(app, |m| m.space().tabs.is_empty());
     if empty {
-        open_tab(app, START_URL.to_string());
+        open_tab(app, HOME_URL.to_string());
     } else {
         sync(app);
     }
@@ -137,6 +136,15 @@ fn is_ad_host(host: &str) -> bool {
 
 fn create_tab_webview(app: &AppHandle, tab: &Tab, space_id: &str) -> tauri::Result<Webview> {
     let window = app.get_window("main").ok_or(tauri::Error::WindowNotFound)?;
+    let (_, w, h) = win_size(app).unwrap_or((window.clone(), 1200.0, 800.0));
+    let side = side_width(app);
+
+    // Home is one of Quill's own pages: a local webview with IPC, no page scripts, no profile.
+    if tab.url == HOME_URL {
+        let builder = WebviewBuilder::new(tab_label(tab.id), WebviewUrl::App("home.html".into()));
+        return window.add_child(builder, LogicalPosition::new(side, 0.0), LogicalSize::new(w - side, h));
+    }
+
     let url: Url = tab
         .url
         .parse()
@@ -173,8 +181,6 @@ fn create_tab_webview(app: &AppHandle, tab: &Tab, space_id: &str) -> tauri::Resu
         uuid::Uuid::parse_str(space_id).map(|u| *u.as_bytes()).unwrap_or([0u8; 16]),
     );
 
-    let (_, w, h) = win_size(app).unwrap_or((window.clone(), 1200.0, 800.0));
-    let side = side_width(app);
     window.add_child(builder, LogicalPosition::new(side, 0.0), LogicalSize::new(w - side, h))
 }
 
@@ -224,9 +230,10 @@ fn on_title(app: &AppHandle, id: u64, title: String) {
 pub fn open_tab(app: &AppHandle, url: String) {
     with(app, |m| {
         let id = m.new_id();
-        let title = host_of(&url);
+        let is_home = url == HOME_URL;
+        let title = if is_home { "New Tab".to_string() } else { host_of(&url) };
         let sp = m.space_mut();
-        sp.tabs.push(Tab { id, url, title, loading: true });
+        sp.tabs.push(Tab { id, url, title, loading: !is_home });
         sp.active = Some(id);
         m.save();
     });
@@ -272,8 +279,8 @@ pub fn close_tab(app: &AppHandle, id: u64) {
     }
     sync(app);
     if empty {
-        // Never leave a blank window behind: fall back to the start page.
-        open_tab(app, START_URL.to_string());
+        // Never leave a blank window behind: fall back to the Home page.
+        open_tab(app, HOME_URL.to_string());
     }
 }
 
@@ -299,8 +306,10 @@ pub fn cycle_tab(app: &AppHandle, delta: isize) {
 }
 
 pub fn navigate_current(app: &AppHandle, url: Url) {
-    match with(app, |m| m.active_tab_id()) {
-        Some(id) => match app.get_webview(&tab_label(id)) {
+    let active = with(app, |m| m.active_tab_with_space());
+    match active {
+        Some((tab, _)) if tab.url == HOME_URL => leave_home(app, tab.id, url.to_string()),
+        Some((tab, _)) => match app.get_webview(&tab_label(tab.id)) {
             Some(wv) => {
                 let _ = wv.navigate(url);
             }
@@ -308,6 +317,33 @@ pub fn navigate_current(app: &AppHandle, url: Url) {
         },
         None => open_tab(app, url.to_string()),
     }
+}
+
+/// The Home tab becomes a normal web tab. It gets a fresh id (and so a fresh webview with
+/// the page scripts and space profile) because a local Home webview must never load a website.
+fn leave_home(app: &AppHandle, old: u64, url: String) {
+    with(app, |m| {
+        let new_id = m.new_id();
+        let title = host_of(&url);
+        if let Some(t) = m.find_tab_mut(old) {
+            t.id = new_id;
+            t.url = url;
+            t.title = title;
+            t.loading = true;
+        }
+        let sp = m.space_mut();
+        if sp.active == Some(old) {
+            sp.active = Some(new_id);
+        }
+        m.awake.remove(&old);
+        m.last_active.remove(&old);
+        m.save();
+    });
+    if let Some(wv) = app.get_webview(&tab_label(old)) {
+        let _ = wv.hide();
+        let _ = wv.close();
+    }
+    sync(app);
 }
 
 fn active_webview(app: &AppHandle) -> Option<Webview> {
@@ -345,6 +381,9 @@ pub fn zoom(app: &AppHandle, delta: f64) {
 pub fn toggle_bookmark(app: &AppHandle) {
     with(app, |m| {
         if let Some((t, _)) = m.active_tab_with_space() {
+            if t.url == HOME_URL {
+                return; // the Home page is not a bookmark
+            }
             if let Some(i) = m.data.bookmarks.iter().position(|b| b.url == t.url) {
                 m.data.bookmarks.remove(i);
             } else {
@@ -432,7 +471,7 @@ pub fn switch_space(app: &AppHandle, i: usize) {
         m.space().tabs.is_empty()
     });
     if empty {
-        open_tab(app, START_URL.to_string());
+        open_tab(app, HOME_URL.to_string());
     } else {
         sync(app);
     }
@@ -460,7 +499,7 @@ pub fn add_space(app: &AppHandle, name: String) {
         m.data.current = n;
         m.save();
     });
-    open_tab(app, START_URL.to_string());
+    open_tab(app, HOME_URL.to_string());
 }
 
 pub fn rename_space(app: &AppHandle, i: usize, name: String) {
@@ -528,14 +567,18 @@ pub fn set_peek(app: &AppHandle, on: bool) {
     }
 }
 
-// ---------- command bar ----------
+// ---------- command bar (address edit only; the URL strip replaces it later) ----------
 
 pub fn open_palette(app: &AppHandle, mode: &str) {
     if app.get_webview("palette").is_some() {
         return;
     }
     let prefill = if mode == "current" {
-        with(app, |m| m.active_tab_with_space().map(|(t, _)| t.url).unwrap_or_default())
+        with(app, |m| {
+            m.active_tab_with_space()
+                .map(|(t, _)| if t.url == HOME_URL { String::new() } else { t.url })
+                .unwrap_or_default()
+        })
     } else {
         String::new()
     };
@@ -567,7 +610,7 @@ pub fn close_palette(app: &AppHandle) {
 pub fn menu_action(app: &AppHandle, id: &str) {
     let id = id.to_string();
     bg(app, move |a| match id.as_str() {
-        "new_tab" => open_palette(&a, "new"),
+        "new_tab" => open_tab(&a, HOME_URL.to_string()),
         "open_location" => open_palette(&a, "current"),
         "close_tab" => close_active_tab(&a),
         "bookmark" => toggle_bookmark(&a),
@@ -586,13 +629,48 @@ pub fn menu_action(app: &AppHandle, id: &str) {
     });
 }
 
-// ---------- commands called by the sidebar and command bar ----------
+// ---------- commands called by the sidebar, command bar and Home ----------
 
 type State<'a> = tauri::State<'a, AppState>;
 
 #[tauri::command]
 pub fn get_state(state: State) -> Snapshot {
     state.0.lock().unwrap().snapshot()
+}
+
+#[tauri::command]
+pub fn home_init(state: State) -> HomeInit {
+    state.0.lock().unwrap().home_init()
+}
+
+/// Search box on Home: an address or a query, opened in this tab.
+#[tauri::command]
+pub async fn home_search(app: AppHandle, input: String) {
+    let engine = with(&app, |m| m.data.engine.clone());
+    if let Some(url) = resolve_input(&input, &engine) {
+        navigate_current(&app, url);
+    }
+}
+
+/// A suggestion picked on Home: switch to the open tab, or open the address in this tab.
+#[tauri::command]
+pub async fn home_open(app: AppHandle, url: String, tab_id: Option<u64>) {
+    match tab_id {
+        Some(id) => activate_tab(&app, id),
+        None => {
+            if let Ok(u) = url.parse::<Url>() {
+                navigate_current(&app, u);
+            }
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn cmd_set_home(app: AppHandle, settings: HomeSettings) {
+    with(&app, |m| {
+        m.data.home = settings;
+        m.save();
+    });
 }
 
 #[tauri::command]
@@ -651,7 +729,7 @@ pub async fn palette_close(app: AppHandle) {
 
 #[tauri::command]
 pub async fn cmd_new_tab(app: AppHandle) {
-    open_palette(&app, "new");
+    open_tab(&app, HOME_URL.to_string());
 }
 
 #[tauri::command]

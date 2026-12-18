@@ -11,6 +11,8 @@ use url::Url;
 
 pub const SIDEBAR_W: f64 = 232.0;
 pub const EDGE_W: f64 = 8.0;
+/// A tab with this URL shows Quill's own Home page (a local webview, not a website).
+pub const HOME_URL: &str = "quill://home";
 const HISTORY_CAP: usize = 3000;
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -44,6 +46,33 @@ pub struct HistoryItem {
     pub ts: u64,
 }
 
+/// Look and feel of the Home page. Every field has a default, so older state files still load.
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(default)]
+pub struct HomeSettings {
+    pub wallpaper: String,
+    pub blur: f64,
+    pub exposure: f64,
+    pub opacity: f64,
+    pub pan_x: f64,
+    pub pan_y: f64,
+    pub clock_24h: bool,
+}
+
+impl Default for HomeSettings {
+    fn default() -> Self {
+        HomeSettings {
+            wallpaper: "ambient".into(),
+            blur: 40.0,
+            exposure: 1.0,
+            opacity: 1.0,
+            pan_x: 0.0,
+            pan_y: 0.0,
+            clock_24h: true,
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Data {
     pub spaces: Vec<Space>,
@@ -55,6 +84,8 @@ pub struct Data {
     /// Minutes before a background tab is unloaded; 0 = never.
     #[serde(default = "default_sleep")]
     pub sleep_minutes: u64,
+    #[serde(default)]
+    pub home: HomeSettings,
 }
 
 fn default_sleep() -> u64 {
@@ -70,8 +101,8 @@ impl Default for Data {
                 hue: 215,
                 tabs: vec![Tab {
                     id: 1,
-                    url: "https://duckduckgo.com/".into(),
-                    title: "duckduckgo.com".into(),
+                    url: HOME_URL.into(),
+                    title: "New Tab".into(),
                     loading: false,
                 }],
                 active: Some(1),
@@ -82,6 +113,7 @@ impl Default for Data {
             engine: "duckduckgo".into(),
             pinned: true,
             sleep_minutes: default_sleep(),
+            home: HomeSettings::default(),
         }
     }
 }
@@ -137,6 +169,16 @@ pub struct Snapshot {
 pub struct PaletteInit {
     pub mode: String,
     pub prefill: String,
+}
+
+/// What the Home page needs when it opens.
+#[derive(Serialize)]
+pub struct HomeInit {
+    pub settings: HomeSettings,
+    pub sleeping: usize,
+    /// A rough estimate, not a measurement: about 90 MB per sleeping tab.
+    pub freed_mb: usize,
+    pub engine: String,
 }
 
 #[derive(Serialize)]
@@ -226,6 +268,7 @@ impl Model {
     }
 
     /// Called once a minute: keep the visible tab fresh, return background tabs idle for too long.
+    /// Home tabs never sleep: they are cheap and reload instantly.
     pub fn tick(&mut self, idle: Duration) -> Vec<u64> {
         let now = Instant::now();
         let current = self.space().active;
@@ -234,7 +277,11 @@ impl Model {
         }
         let mut out = vec![];
         for t in self.data.spaces.iter().flat_map(|s| s.tabs.iter()) {
-            if !self.awake.contains(&t.id) || t.loading || Some(t.id) == current {
+            if !self.awake.contains(&t.id)
+                || t.loading
+                || Some(t.id) == current
+                || t.url == HOME_URL
+            {
                 continue;
             }
             let last = self.last_active.get(&t.id).copied().unwrap_or(now);
@@ -291,6 +338,22 @@ impl Model {
         }
     }
 
+    pub fn home_init(&self) -> HomeInit {
+        let sleeping = self
+            .data
+            .spaces
+            .iter()
+            .flat_map(|s| s.tabs.iter())
+            .filter(|t| t.url != HOME_URL && !self.awake.contains(&t.id))
+            .count();
+        HomeInit {
+            settings: self.data.home.clone(),
+            sleeping,
+            freed_mb: sleeping * 90,
+            engine: self.data.engine.clone(),
+        }
+    }
+
     /// Command-bar results: open tabs of this space, then bookmarks, then history.
     pub fn palette_query(&self, q: &str) -> Vec<Item> {
         let words: Vec<String> = q.to_lowercase().split_whitespace().map(String::from).collect();
@@ -307,7 +370,7 @@ impl Model {
             }
         };
         for t in &self.space().tabs {
-            if hit(&t.title, &t.url) {
+            if t.url != HOME_URL && hit(&t.title, &t.url) {
                 push(&mut out, Item { kind: "tab", title: t.title.clone(), url: t.url.clone(), tab_id: Some(t.id) });
             }
         }

@@ -8,7 +8,7 @@ use model::{AppState, Model, EDGE_W, SIDEBAR_W};
 use std::sync::Mutex;
 use tauri::webview::WebviewBuilder;
 use tauri::window::WindowBuilder;
-use tauri::{LogicalPosition, LogicalSize, Manager, WebviewUrl};
+use tauri::{LogicalPosition, LogicalSize, Manager, Theme, WebviewUrl};
 
 fn main() {
     tauri::Builder::default()
@@ -21,6 +21,10 @@ fn main() {
             browser::palette_open,
             browser::palette_close,
             browser::palette_resize,
+            browser::home_init,
+            browser::home_search,
+            browser::home_open,
+            browser::cmd_set_home,
             browser::cmd_new_tab,
             browser::cmd_open_location,
             browser::cmd_activate_tab,
@@ -58,8 +62,10 @@ fn main() {
             let pinned = model.data.pinned;
             app.manage(AppState(Mutex::new(model)));
 
+            // Native Windows title bar, in its dark variant.
             let window = WindowBuilder::new(app, "main")
                 .title("Quill")
+                .theme(Some(Theme::Dark))
                 .inner_size(1280.0, 820.0)
                 .min_inner_size(720.0, 480.0)
                 .build()?;
