@@ -65,17 +65,31 @@ pub fn layout(app: &AppHandle) {
     let Some((win, w, h)) = win_size(app) else { return };
     let side = side_width(app);
     let active = with(app, |m| m.active_tab_id()).map(tab_label);
+    // Below the top strip, and short of the bottom/right resize edges.
+    let body_h = (h - STRIP_H - RESIZE_W).max(1.0);
+    if let Some(st) = app.get_webview("strip") {
+        let _ = st.set_bounds(rect(0.0, 0.0, w, STRIP_H));
+    }
     if let Some(sb) = app.get_webview("sidebar") {
-        let _ = sb.set_bounds(rect(0.0, 0.0, side, h));
+        let _ = sb.set_bounds(rect(0.0, STRIP_H, side, body_h));
     }
     if let Some(pk) = app.get_webview("peek") {
-        let _ = pk.set_bounds(rect(0.0, 0.0, SIDEBAR_W, h));
+        let _ = pk.set_bounds(rect(0.0, STRIP_H, SIDEBAR_W, body_h));
+    }
+    if let Some(e) = app.get_webview("edge-l") {
+        let _ = e.set_bounds(rect(0.0, STRIP_H, RESIZE_W, body_h));
+    }
+    if let Some(e) = app.get_webview("edge-r") {
+        let _ = e.set_bounds(rect(w - RESIZE_W, STRIP_H, RESIZE_W, body_h));
+    }
+    if let Some(e) = app.get_webview("edge-b") {
+        let _ = e.set_bounds(rect(0.0, h - RESIZE_W, w, RESIZE_W));
     }
     for wv in win.webviews() {
         let label = wv.label().to_string();
         if label.starts_with("tab-") {
             if Some(&label) == active.as_ref() {
-                let _ = wv.set_bounds(rect(side, 0.0, w - side, h));
+                let _ = wv.set_bounds(rect(side, STRIP_H, w - side - RESIZE_W, body_h));
                 let _ = wv.show();
             } else {
                 let _ = wv.hide();
@@ -149,7 +163,11 @@ fn create_tab_webview(app: &AppHandle, tab: &Tab, space_id: &str) -> tauri::Resu
     if tab.url == HOME_URL {
         let builder = WebviewBuilder::new(tab_label(tab.id), WebviewUrl::App("home.html".into()))
             .background_color(PAGE_BG);
-        return window.add_child(builder, LogicalPosition::new(side, 0.0), LogicalSize::new(w - side, h));
+        return window.add_child(
+        builder,
+        LogicalPosition::new(side, STRIP_H),
+        LogicalSize::new((w - side - RESIZE_W).max(1.0), (h - STRIP_H - RESIZE_W).max(1.0)),
+    );
     }
 
     let url: Url = tab
@@ -189,7 +207,11 @@ fn create_tab_webview(app: &AppHandle, tab: &Tab, space_id: &str) -> tauri::Resu
         uuid::Uuid::parse_str(space_id).map(|u| *u.as_bytes()).unwrap_or([0u8; 16]),
     );
 
-    window.add_child(builder, LogicalPosition::new(side, 0.0), LogicalSize::new(w - side, h))
+    window.add_child(
+        builder,
+        LogicalPosition::new(side, STRIP_H),
+        LogicalSize::new((w - side - RESIZE_W).max(1.0), (h - STRIP_H - RESIZE_W).max(1.0)),
+    )
 }
 
 fn on_load(app: &AppHandle, id: u64, url: String, finished: bool) {
@@ -573,7 +595,11 @@ pub fn set_peek(app: &AppHandle, on: bool) {
     }
     if let Some((win, _, h)) = win_size(app) {
         let b = WebviewBuilder::new("peek", WebviewUrl::App("index.html".into()));
-        let _ = win.add_child(b, LogicalPosition::new(0.0, 0.0), LogicalSize::new(SIDEBAR_W, h));
+        let _ = win.add_child(
+            b,
+            LogicalPosition::new(0.0, STRIP_H),
+            LogicalSize::new(SIDEBAR_W, (h - STRIP_H - RESIZE_W).max(1.0)),
+        );
     }
 }
 
@@ -847,4 +873,65 @@ pub async fn cmd_toggle_sidebar(app: AppHandle) {
 #[tauri::command]
 pub async fn cmd_peek(app: AppHandle, on: bool) {
     set_peek(&app, on);
+}
+
+// ---------- window chrome (there is no native title bar; see strip.html) ----------
+
+#[tauri::command]
+pub async fn cmd_win_drag(app: AppHandle) {
+    if let Some(w) = app.get_window("main") {
+        let _ = w.start_dragging();
+    }
+}
+
+#[tauri::command]
+pub async fn cmd_win_min(app: AppHandle) {
+    if let Some(w) = app.get_window("main") {
+        let _ = w.minimize();
+    }
+}
+
+#[tauri::command]
+pub async fn cmd_win_max(app: AppHandle) {
+    if let Some(w) = app.get_window("main") {
+        if w.is_maximized().unwrap_or(false) {
+            let _ = w.unmaximize();
+        } else {
+            let _ = w.maximize();
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn cmd_win_close(app: AppHandle) {
+    if let Some(w) = app.get_window("main") {
+        let _ = w.close();
+    }
+}
+
+#[tauri::command]
+pub async fn cmd_win_is_max(app: AppHandle) -> bool {
+    app.get_window("main")
+        .and_then(|w| w.is_maximized().ok())
+        .unwrap_or(false)
+}
+
+/// Start a native resize drag from one of the edges or corners ("n", "se", ...).
+#[tauri::command]
+pub async fn cmd_win_resize(app: AppHandle, dir: String) {
+    use tauri::ResizeDirection as D;
+    let d = match dir.as_str() {
+        "n" => D::North,
+        "s" => D::South,
+        "e" => D::East,
+        "w" => D::West,
+        "ne" => D::NorthEast,
+        "nw" => D::NorthWest,
+        "se" => D::SouthEast,
+        "sw" => D::SouthWest,
+        _ => return,
+    };
+    if let Some(w) = app.get_window("main") {
+        let _ = w.start_resize_dragging(d);
+    }
 }
