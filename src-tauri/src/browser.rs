@@ -917,21 +917,24 @@ pub async fn cmd_win_is_max(app: AppHandle) -> bool {
 }
 
 /// Start a native resize drag from one of the edges or corners ("n", "se", ...).
+/// The direction enum lives in tauri_runtime and derives Deserialize, so it is built from
+/// its variant name instead of being imported.
 #[tauri::command]
 pub async fn cmd_win_resize(app: AppHandle, dir: String) {
-    use tauri::ResizeDirection as D;
-    let d = match dir.as_str() {
-        "n" => D::North,
-        "s" => D::South,
-        "e" => D::East,
-        "w" => D::West,
-        "ne" => D::NorthEast,
-        "nw" => D::NorthWest,
-        "se" => D::SouthEast,
-        "sw" => D::SouthWest,
+    let name = match dir.as_str() {
+        "n" => "North",
+        "s" => "South",
+        "e" => "East",
+        "w" => "West",
+        "ne" => "NorthEast",
+        "nw" => "NorthWest",
+        "se" => "SouthEast",
+        "sw" => "SouthWest",
         _ => return,
     };
     if let Some(w) = app.get_window("main") {
-        let _ = w.start_resize_dragging(d);
+        if let Ok(d) = serde_json::from_value(serde_json::Value::String(name.to_string())) {
+            let _ = w.start_resize_dragging(d);
+        }
     }
 }
