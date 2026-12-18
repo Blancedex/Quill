@@ -66,8 +66,10 @@ button, input { font: inherit; color: inherit; }
   stroke-linecap: round; stroke-linejoin: round; }
 
 #toast { position: fixed; z-index: 30; left: 50%; bottom: 28px; transform: translate(-50%, 8px);
-  background: #f4f2ef; color: #0d0c0b; padding: 6px 14px; border-radius: 999px; font-size: 12px;
-  font-weight: 600; opacity: 0; pointer-events: none;
+  background: rgba(30, 28, 26, .72); color: var(--fg); padding: 8px 16px; border-radius: 999px;
+  font-size: 12px; font-weight: 500; letter-spacing: .01em; border: 1px solid var(--line);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .42); opacity: 0; pointer-events: none;
   transition: opacity .2s, transform .3s cubic-bezier(.34, 1.5, .5, 1); }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 
