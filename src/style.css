@@ -12,7 +12,7 @@ input, select { font: inherit; color: inherit; }
 .hidden { display: none !important; }
 
 /* ---- sidebar ---- */
-.panel { display: flex; flex-direction: column; height: 100%; padding: 0 8px 8px; border-right: 1px solid var(--line); }
+.panel { display: flex; flex-direction: column; height: 100%; padding: 8px 8px 8px; border-right: 1px solid var(--line); }
 body.collapsed .panel { display: none; }
 body.collapsed { background: transparent; }
 body.peek .panel { box-shadow: 4px 0 24px rgba(0, 0, 0, .25); }
