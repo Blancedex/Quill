@@ -48,6 +48,16 @@ function row(item, opts) {
   x.addEventListener('click', (e) => { e.stopPropagation(); opts.onClose(); });
   r.appendChild(x);
   r.addEventListener('click', opts.onClick);
+  if (opts.onMiddle) {
+    // Middle-click closes a tab. mousedown is cancelled so Windows does not start auto-scroll.
+    r.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
+    r.addEventListener('auxclick', (e) => {
+      if (e.button !== 1) return;
+      e.preventDefault();
+      e.stopPropagation();
+      opts.onMiddle();
+    });
+  }
   return r;
 }
 
@@ -68,6 +78,7 @@ function render() {
       closeTitle: 'Close tab',
       onClick: () => invoke('cmd_activate_tab', { id: t.id }),
       onClose: () => invoke('cmd_close_tab', { id: t.id }),
+      onMiddle: () => invoke('cmd_close_tab', { id: t.id }),
     }));
   }
   if (S.bookmarks.length) {
