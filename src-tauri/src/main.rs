@@ -4,11 +4,14 @@ mod browser;
 mod keys;
 mod model;
 
-use model::{AppState, Model, EDGE_W, SIDEBAR_W};
+use model::{AppState, Model, EDGE_W, RESIZE_W, SIDEBAR_W, STRIP_H};
 use std::sync::Mutex;
 use tauri::webview::WebviewBuilder;
-use tauri::window::WindowBuilder;
+use tauri::window::{Color, WindowBuilder};
 use tauri::{LogicalPosition, LogicalSize, Manager, Theme, WebviewUrl};
+
+/// The chrome grey shared by the sidebar, the top strip and the resize edges.
+const CHROME_BG: Color = Color(28, 28, 30, 255);
 
 fn main() {
     tauri::Builder::default()
@@ -45,6 +48,12 @@ fn main() {
             browser::cmd_set_sleep,
             browser::cmd_toggle_sidebar,
             browser::cmd_peek,
+            browser::cmd_win_drag,
+            browser::cmd_win_min,
+            browser::cmd_win_max,
+            browser::cmd_win_close,
+            browser::cmd_win_is_max,
+            browser::cmd_win_resize,
         ])
         .on_window_event(|window, event| {
             if window.label() == "main" {
@@ -62,9 +71,10 @@ fn main() {
             let pinned = model.data.pinned;
             app.manage(AppState(Mutex::new(model)));
 
-            // Native Windows title bar, in its dark variant.
+            // No native title bar: the top strip webview draws the window buttons.
             let window = WindowBuilder::new(app, "main")
                 .title("Quill")
+                .decorations(false)
                 .theme(Some(Theme::Dark))
                 .inner_size(1280.0, 820.0)
                 .min_inner_size(720.0, 480.0)
@@ -72,11 +82,31 @@ fn main() {
 
             let size = window.inner_size()?.to_logical::<f64>(window.scale_factor()?);
             let side = if pinned { SIDEBAR_W } else { EDGE_W };
+            let body_h = (size.height - STRIP_H - RESIZE_W).max(1.0);
             window.add_child(
                 WebviewBuilder::new("sidebar", WebviewUrl::App("index.html".into())),
-                LogicalPosition::new(0.0, 0.0),
-                LogicalSize::new(side, size.height),
+                LogicalPosition::new(0.0, STRIP_H),
+                LogicalSize::new(side, body_h),
             )?;
+            window.add_child(
+                WebviewBuilder::new("strip", WebviewUrl::App("strip.html".into()))
+                    .background_color(CHROME_BG),
+                LogicalPosition::new(0.0, 0.0),
+                LogicalSize::new(size.width, STRIP_H),
+            )?;
+            // The window has no native frame, so thin webviews on three sides catch resize drags.
+            for (label, x, y, w, h) in [
+                ("edge-l", 0.0, STRIP_H, RESIZE_W, body_h),
+                ("edge-r", size.width - RESIZE_W, STRIP_H, RESIZE_W, body_h),
+                ("edge-b", 0.0, size.height - RESIZE_W, size.width, RESIZE_W),
+            ] {
+                window.add_child(
+                    WebviewBuilder::new(label, WebviewUrl::App("edge.html".into()))
+                        .background_color(CHROME_BG),
+                    LogicalPosition::new(x, y),
+                    LogicalSize::new(w, h),
+                )?;
+            }
 
             // No menu bar: shortcuts are system-wide while Quill is focused (see keys.rs).
             keys::set_active(app.handle(), true);
