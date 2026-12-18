@@ -5,12 +5,18 @@
 use crate::model::*;
 use std::time::{Duration, Instant};
 use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent, WebviewBuilder};
+use tauri::window::Color;
 use tauri::{
     AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Position, Rect, Size, Url, Webview,
     WebviewUrl, Window,
 };
 
 const INIT_JS: &str = include_str!("inject.js");
+
+/// New webviews start white by default, which shows as a flash before the page paints.
+/// Page and Home webviews start in Home's near-black, the command bar in the sidebar grey.
+const PAGE_BG: Color = Color(13, 12, 11, 255);
+const PALETTE_BG: Color = Color(28, 28, 30, 255);
 
 // ---------- helpers ----------
 
@@ -141,7 +147,8 @@ fn create_tab_webview(app: &AppHandle, tab: &Tab, space_id: &str) -> tauri::Resu
 
     // Home is one of Quill's own pages: a local webview with IPC, no page scripts, no profile.
     if tab.url == HOME_URL {
-        let builder = WebviewBuilder::new(tab_label(tab.id), WebviewUrl::App("home.html".into()));
+        let builder = WebviewBuilder::new(tab_label(tab.id), WebviewUrl::App("home.html".into()))
+            .background_color(PAGE_BG);
         return window.add_child(builder, LogicalPosition::new(side, 0.0), LogicalSize::new(w - side, h));
     }
 
@@ -153,6 +160,7 @@ fn create_tab_webview(app: &AppHandle, tab: &Tab, space_id: &str) -> tauri::Resu
     let (a_load, a_title, a_new, a_dl) = (app.clone(), app.clone(), app.clone(), app.clone());
 
     let builder = WebviewBuilder::new(tab_label(id), WebviewUrl::External(url))
+        .background_color(PAGE_BG)
         .initialization_script(INIT_JS)
         .on_navigation(|u| allow_nav(u))
         .on_page_load(move |_wv, payload| {
@@ -339,11 +347,13 @@ fn leave_home(app: &AppHandle, old: u64, url: String) {
         m.last_active.remove(&old);
         m.save();
     });
+    // Create and show the new page first, then drop the old Home webview, so there is
+    // never a moment with nothing on screen.
+    sync(app);
     if let Some(wv) = app.get_webview(&tab_label(old)) {
         let _ = wv.hide();
         let _ = wv.close();
     }
-    sync(app);
 }
 
 fn active_webview(app: &AppHandle) -> Option<Webview> {
@@ -589,7 +599,8 @@ pub fn open_palette(app: &AppHandle, mode: &str) {
     });
     if let Some((win, w, _)) = win_size(app) {
         let pw = (w - 40.0).min(640.0);
-        let b = WebviewBuilder::new("palette", WebviewUrl::App("palette.html".into()));
+        let b = WebviewBuilder::new("palette", WebviewUrl::App("palette.html".into()))
+            .background_color(PALETTE_BG);
         if let Ok(wv) = win.add_child(b, LogicalPosition::new((w - pw) / 2.0, 64.0), LogicalSize::new(pw, ph)) {
             let _ = wv.set_focus();
         }
