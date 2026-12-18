@@ -11,6 +11,10 @@ use url::Url;
 
 pub const SIDEBAR_W: f64 = 232.0;
 pub const EDGE_W: f64 = 8.0;
+/// Height of the top strip (navigation, address pill, window buttons).
+pub const STRIP_H: f64 = 40.0;
+/// Thickness of the invisible resize edges on the left, right and bottom of the window.
+pub const RESIZE_W: f64 = 4.0;
 /// A tab with this URL shows Quill's own Home page (a local webview, not a website).
 pub const HOME_URL: &str = "quill://home";
 const HISTORY_CAP: usize = 3000;
