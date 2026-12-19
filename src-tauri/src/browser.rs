@@ -10,7 +10,7 @@ use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent, WebviewBui
 use tauri::window::Color;
 use tauri::{
     AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Position, Rect, Size, Url, Webview,
-    WebviewUrl, Window,
+    WebviewUrl, WebviewWindowBuilder, Window,
 };
 
 const INIT_JS: &str = include_str!("inject.js");
@@ -21,8 +21,13 @@ const PAGE_BG: Color = Color(13, 12, 11, 255);
 const PALETTE_BG: Color = Color(28, 28, 30, 255);
 
 /// Size of the three-line menu; the Settings overlay is sized from the window (`settings_size`).
-const MENU_W: f64 = 252.0;
-const MENU_H: f64 = 392.0;
+const MENU_PANEL_W: f64 = 260.0;
+/// The menu and Settings are separate transparent windows (a child webview cannot have round
+/// corners over a page). This margin around the drawn panel leaves room for its shadow.
+const MENU_PAD: f64 = 12.0;
+const MENU_W: f64 = MENU_PANEL_W + 2.0 * MENU_PAD;
+const MENU_H: f64 = 352.0 + 2.0 * MENU_PAD;
+const SETTINGS_PAD: f64 = 16.0;
 
 // ---------- helpers ----------
 
@@ -300,13 +305,6 @@ pub fn layout(app: &AppHandle) {
         let pw = (w - 40.0).min(640.0);
         let pill = (top - 34.0).max(6.0);
         let _ = p.set_bounds(rect((w - pw) / 2.0, pill, pw, c.palette_h));
-    }
-    if let Some(m) = app.get_webview("menu") {
-        let _ = m.set_bounds(rect(w - MENU_W - 10.0, top, MENU_W, MENU_H));
-    }
-    if let Some(s) = app.get_webview("settings") {
-        let (sw, sh) = settings_size(w, h);
-        let _ = s.set_bounds(rect((w - sw) / 2.0, (h - sh) / 2.0, sw, sh));
     }
 }
 
@@ -905,6 +903,7 @@ pub fn menu_action(app: &AppHandle, id: &str) {
     let id = id.to_string();
     bg(app, move |a| match id.as_str() {
         "new_tab" => open_tab(&a, HOME_URL.to_string()),
+        "history" | "bookmarks" | "downloads" => show_home_panel(&a, &id),
         "open_location" => open_palette(&a, "current"),
         "close_tab" => close_active_tab(&a),
         "bookmark" => toggle_bookmark(&a),
@@ -1201,7 +1200,7 @@ pub async fn cmd_win_resize(app: AppHandle, dir: String) {
 static MENU_CLOSED: OnceLock<Mutex<Option<Instant>>> = OnceLock::new();
 
 fn close_overlay(app: &AppHandle, label: &str) {
-    if let Some(v) = app.get_webview(label) {
+    if let Some(v) = app.get_webview_window(label) {
         let _ = v.close();
         if label == "menu" {
             let t = MENU_CLOSED.get_or_init(|| Mutex::new(None));
@@ -1216,7 +1215,7 @@ fn close_overlay(app: &AppHandle, label: &str) {
 /// The three-line menu. Clicking its button while it is open closes it again: the menu
 /// closes itself when it loses focus, so a close in the last moments counts as "was open".
 pub fn open_menu(app: &AppHandle) {
-    if app.get_webview("menu").is_some() {
+    if app.get_webview_window("menu").is_some() {
         close_overlay(app, "menu");
         return;
     }
@@ -1231,34 +1230,49 @@ pub fn open_menu(app: &AppHandle) {
     }
     if let Some((win, w, _)) = win_size(app) {
         let top = strip_h(app);
-        let b = WebviewBuilder::new("menu", WebviewUrl::App("menu.html".into()))
-            .background_color(PALETTE_BG);
-        if let Ok(wv) = win.add_child(
-            b,
-            LogicalPosition::new(w - MENU_W - 10.0, top),
-            LogicalSize::new(MENU_W, MENU_H),
-        ) {
-            let _ = wv.set_focus();
-        }
+        let (ox, oy) = origin(&win);
+        let _ = WebviewWindowBuilder::new(app, "menu", WebviewUrl::App("menu.html".into()))
+            .title("Quill menu")
+            .inner_size(MENU_W, MENU_H)
+            .position(ox + w - MENU_PANEL_W - 10.0 - MENU_PAD, oy + top + 4.0 - MENU_PAD)
+            .decorations(false)
+            .transparent(true)
+            .shadow(false)
+            .resizable(false)
+            .skip_taskbar(true)
+            .always_on_top(true)
+            .focused(true)
+            .build();
     }
 }
 
+/// Screen position (logical) of the top-left corner of the main window's content.
+fn origin(win: &Window) -> (f64, f64) {
+    let scale = win.scale_factor().unwrap_or(1.0);
+    win.inner_position()
+        .map(|p| (p.x as f64 / scale, p.y as f64 / scale))
+        .unwrap_or((0.0, 0.0))
+}
+
 pub fn open_settings(app: &AppHandle) {
-    if let Some(s) = app.get_webview("settings") {
+    if let Some(s) = app.get_webview_window("settings") {
         let _ = s.set_focus();
         return;
     }
     if let Some((win, w, h)) = win_size(app) {
         let (sw, sh) = settings_size(w, h);
-        let b = WebviewBuilder::new("settings", WebviewUrl::App("settings.html".into()))
-            .background_color(PALETTE_BG);
-        if let Ok(wv) = win.add_child(
-            b,
-            LogicalPosition::new((w - sw) / 2.0, (h - sh) / 2.0),
-            LogicalSize::new(sw, sh),
-        ) {
-            let _ = wv.set_focus();
-        }
+        let (ox, oy) = origin(&win);
+        let _ = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))
+            .title("Quill settings")
+            .inner_size(sw + 2.0 * SETTINGS_PAD, sh + 2.0 * SETTINGS_PAD)
+            .position(ox + (w - sw) / 2.0 - SETTINGS_PAD, oy + (h - sh) / 2.0 - SETTINGS_PAD)
+            .decorations(false)
+            .transparent(true)
+            .shadow(false)
+            .resizable(false)
+            .skip_taskbar(true)
+            .focused(true)
+            .build();
     }
 }
 
