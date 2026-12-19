@@ -4,12 +4,11 @@ html, body { height: 100%; background: transparent; color: var(--fg);
   font: 13.5px/1.3 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   -webkit-user-select: none; user-select: none; overflow: hidden; cursor: default; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
-body { padding: 12px; }
+body { padding: 24px; }
 
 /* The window is transparent; only this panel is drawn, so the corners are really round. */
 .menu { height: 100%; padding: 6px; display: flex; flex-direction: column;
-  background: var(--bg); border: 1px solid rgba(255,255,255,.08); border-radius: 14px;
-  box-shadow: 0 12px 34px rgba(0,0,0,.55); }
+  background: var(--bg); border: 1px solid rgba(255,255,255,.08); border-radius: 14px; }
 .menu > button { display: flex; align-items: center; justify-content: space-between; gap: 12px;
   height: 34px; padding: 0 12px; border-radius: 8px; text-align: left; flex: none; }
 .menu > button:hover:not(:disabled) { background: var(--hover); }
