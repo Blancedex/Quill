@@ -14,9 +14,9 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 /* ---- tab row (horizontal layout) ---- */
 #row1 { display: none; align-items: flex-end; height: 36px; padding: 0 0 0 8px; flex: none; }
 body.h #row1 { display: flex; }
-#tabs { display: flex; align-items: flex-end; gap: 2px; min-width: 0; height: 100%; overflow: hidden; }
+#tabs { display: flex; align-items: flex-end; gap: 2px; flex: 0 1 auto; min-width: 0; height: 100%; overflow: hidden; }
 .chip { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 6px 0 9px;
-  border-radius: 9px 9px 0 0; color: var(--dim); flex: 0 1 200px; min-width: 44px; max-width: 200px; }
+  border-radius: 9px 9px 0 0; color: var(--dim); flex: 0 1 auto; width: 200px; min-width: 44px; }
 .chip:hover { background: var(--hover); color: var(--fg); }
 .chip.active { background: var(--active); color: var(--fg); }
 .chip.asleep { opacity: .55; }
