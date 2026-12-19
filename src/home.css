@@ -12,19 +12,16 @@ button, input { font: inherit; color: inherit; }
 
 /* Oversized wallpaper layer: blur, brightness and opacity are applied here only. */
 #wp {
-  position: fixed; inset: -20%; z-index: 0; will-change: transform;
+  position: fixed; inset: -20%; z-index: 0;
   background:
     radial-gradient(45% 40% at 68% 28%, #4b453e, transparent 72%),
     radial-gradient(50% 45% at 24% 76%, #38332e, transparent 72%),
     radial-gradient(35% 35% at 54% 52%, #2a2623, transparent 75%),
     #11100f;
-  filter: blur(var(--blur, 40px)) brightness(var(--exp, 1));
   opacity: var(--wo, 1);
 }
-#grain {
-  position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: .06;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
+#grain { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: .06; background-repeat: repeat; }
+#exp { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
 
 .wm { position: fixed; z-index: 5; left: 28px; top: 24px; font-weight: 600; letter-spacing: .2em;
   font-size: 12px; color: var(--mut); pointer-events: none; }
@@ -66,9 +63,8 @@ button, input { font: inherit; color: inherit; }
   stroke-linecap: round; stroke-linejoin: round; }
 
 #toast { position: fixed; z-index: 30; left: 50%; bottom: 28px; transform: translate(-50%, 8px);
-  background: rgba(30, 28, 26, .72); color: var(--fg); padding: 8px 16px; border-radius: 999px;
+  background: rgba(30, 28, 26, .94); color: var(--fg); padding: 8px 16px; border-radius: 999px;
   font-size: 12px; font-weight: 500; letter-spacing: .01em; border: 1px solid var(--line);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
   box-shadow: 0 14px 34px rgba(0, 0, 0, .42); opacity: 0; pointer-events: none;
   transition: opacity .2s, transform .3s cubic-bezier(.34, 1.5, .5, 1); }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
@@ -77,8 +73,7 @@ button, input { font: inherit; color: inherit; }
 
 /* ---- widgets ---- */
 .w { position: fixed; z-index: 10; width: 230px; padding: 14px 16px; border-radius: 16px; cursor: default;
-  background: rgba(30, 28, 26, .55); border: 1px solid var(--line);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
+  background: rgba(30, 28, 26, .88); border: 1px solid var(--line);
   transition: opacity .25s, transform .25s; }
 .w h3 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--mut); font-weight: 600; margin-bottom: 8px; }
 #wtasks { right: 64px; top: 90px; }
@@ -97,8 +92,7 @@ body.paneled .w { opacity: 0; pointer-events: none; transform: translateX(16px);
 
 /* ---- side panel ---- */
 #panel { position: fixed; z-index: 25; right: 56px; top: 70px; bottom: 90px; width: 300px; border-radius: 16px;
-  background: rgba(30, 28, 26, .72); border: 1px solid var(--line); display: flex; flex-direction: column; cursor: default;
-  -webkit-backdrop-filter: blur(22px) saturate(1.2); backdrop-filter: blur(22px) saturate(1.2);
+  background: rgba(30, 28, 26, .94); border: 1px solid var(--line); display: flex; flex-direction: column; cursor: default;
   box-shadow: 0 18px 44px rgba(0,0,0,.45); opacity: 0; pointer-events: none; transform: translateX(16px); transition: opacity .25s, transform .25s; }
 body.paneled #panel { opacity: 1; pointer-events: auto; transform: none; }
 #panel header { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 8px; font-weight: 600; }
@@ -111,8 +105,7 @@ body.paneled #panel { opacity: 1; pointer-events: auto; transform: none; }
 
 /* ---- workspace pill ---- */
 #ws { position: fixed; z-index: 20; left: 50%; bottom: 26px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px;
-  padding: 5px; border-radius: 999px; background: rgba(30,28,26,.55); border: 1px solid var(--line); cursor: default;
-  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+  padding: 5px; border-radius: 999px; background: rgba(30,28,26,.88); border: 1px solid var(--line); cursor: default; }
 #wsl { display: flex; gap: 2px; }
 #ws button { background: none; border: 0; color: var(--mut); border-radius: 999px; padding: 5px 12px; cursor: pointer; font: inherit; font-size: 12px; display: grid; place-items: center; }
 #ws button:hover { background: var(--hov); color: var(--fg); }
