@@ -27,8 +27,10 @@ function paint() {
 }
 function applySettings() {
   const s = H.settings;
-  wp.style.setProperty('--blur', s.blur + 'px');
-  wp.style.setProperty('--exp', s.exposure);
+  // No live filters (they made the GPU work on every window move). The default wallpaper is
+  // already soft gradients, so blur only matters for a picked image (not built yet).
+  const e = Number(s.exposure) || 1;
+  $('exp').style.background = e < 1 ? 'rgba(0,0,0,' + (1 - e) + ')' : 'rgba(255,255,255,' + ((e - 1) * 0.35) + ')';
   wp.style.setProperty('--wo', s.opacity);
 }
 function savePan() {
@@ -84,7 +86,7 @@ function tick() {
   }
   $('meta').textContent = parts.join(' \u00b7 ');
 }
-setInterval(tick, 1000);
+setInterval(() => { if (!document.hidden) tick(); }, 5000);
 
 async function refresh() {
   try {
@@ -95,7 +97,7 @@ async function refresh() {
     tick();
   } catch (_) {}
 }
-setInterval(refresh, 20000);
+setInterval(() => { if (!document.hidden) refresh(); }, 20000);
 
 // ---------- search with suggestions from open tabs, bookmarks and history ----------
 let items = [];
@@ -285,3 +287,19 @@ window.__qPanel = (name) => { panelName = name; drawPanel(); };
   tick();
   q.focus();
 })();
+
+// Film grain: one small noise tile drawn once (replaces a full-window SVG filter).
+(function () {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const x = c.getContext('2d');
+  const d = x.createImageData(128, 128);
+  for (let i = 0; i < d.data.length; i += 4) {
+    const v = Math.random() * 255;
+    d.data[i] = d.data[i + 1] = d.data[i + 2] = v;
+    d.data[i + 3] = 255;
+  }
+  x.putImageData(d, 0, 0);
+  document.getElementById('grain').style.backgroundImage = 'url(' + c.toDataURL() + ')';
+})();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
