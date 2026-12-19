@@ -1,21 +1,25 @@
-:root { --bg: #1c1c1e; --fg: #ececec; --dim: #8e8e93; --hover: #2a2a2d; --line: #2e2e31; color-scheme: dark; }
+:root { --bg: #1d1c1b; --fg: #f1eeea; --dim: #8f8b86; --hover: #2c2a28; --line: #2e2c2a; color-scheme: dark; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { height: 100%; background: var(--bg); color: var(--fg);
-  font: 13px/1.3 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+html, body { height: 100%; background: transparent; color: var(--fg);
+  font: 13.5px/1.3 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   -webkit-user-select: none; user-select: none; overflow: hidden; cursor: default; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+body { padding: 12px; }
 
-.menu { height: 100%; padding: 6px; border: 1px solid var(--line); border-top: 0; display: flex; flex-direction: column; }
+/* The window is transparent; only this panel is drawn, so the corners are really round. */
+.menu { height: 100%; padding: 6px; display: flex; flex-direction: column;
+  background: var(--bg); border: 1px solid rgba(255,255,255,.08); border-radius: 14px;
+  box-shadow: 0 12px 34px rgba(0,0,0,.55); }
 .menu > button { display: flex; align-items: center; justify-content: space-between; gap: 12px;
   height: 34px; padding: 0 12px; border-radius: 8px; text-align: left; flex: none; }
 .menu > button:hover:not(:disabled) { background: var(--hover); }
 .menu > button:disabled { color: var(--dim); cursor: default; }
-kbd { font: 11px inherit; color: var(--dim); }
+kbd { font: 11.5px inherit; color: var(--dim); }
 hr { border: 0; border-top: 1px solid var(--line); margin: 5px 4px; flex: none; }
 svg { width: 15px; height: 15px; fill: none; stroke: var(--dim); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
 .zoom { display: flex; align-items: center; justify-content: space-between; height: 34px; padding: 0 6px 0 12px; flex: none; }
-.zc { display: flex; align-items: center; gap: 2px; }
-.zc button { min-width: 28px; height: 26px; padding: 0 6px; border-radius: 7px; }
-.zc button:hover { background: var(--hover); }
-#zv { min-width: 52px; color: var(--dim); }
+.zc { display: flex; align-items: center; gap: 4px; }
+.zc button { min-width: 26px; height: 26px; padding: 0 6px; border-radius: 50%; background: #2a2826; }
+.zc button:hover { background: #363331; }
+#zv { min-width: 48px; border-radius: 999px; background: none; color: var(--dim); }
