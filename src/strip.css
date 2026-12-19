@@ -1,5 +1,6 @@
 :root {
-  --bg: #1c1c1e; --fg: #ececec; --dim: #8e8e93; --hover: #2a2a2d; --pill: #262628; --pill-hover: #2f2f32;
+  --bg: #1c1c1e; --fg: #ececec; --dim: #8e8e93; --hover: #2a2a2d; --active: #2f2f32;
+  --pill: #262628; --pill-hover: #2f2f32;
   color-scheme: dark;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -8,10 +9,33 @@ html, body { height: 100%; background: var(--bg); color: var(--fg);
   -webkit-user-select: none; user-select: none; overflow: hidden; cursor: default; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 
-#strip { position: relative; display: flex; align-items: center; height: 100%; padding-left: 10px; }
+#strip { position: relative; display: flex; flex-direction: column; height: 100%; }
+
+/* ---- tab row (horizontal layout) ---- */
+#row1 { display: none; align-items: flex-end; height: 36px; padding: 0 0 0 8px; flex: none; }
+body.h #row1 { display: flex; }
+#tabs { display: flex; align-items: flex-end; gap: 2px; min-width: 0; height: 100%; overflow: hidden; }
+.chip { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 6px 0 9px;
+  border-radius: 9px 9px 0 0; color: var(--dim); flex: 0 1 200px; min-width: 44px; max-width: 200px; }
+.chip:hover { background: var(--hover); color: var(--fg); }
+.chip.active { background: var(--active); color: var(--fg); }
+.chip.asleep { opacity: .55; }
+.chip.loading .fav { opacity: .45; }
+.chip .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip .x { width: 18px; height: 18px; border-radius: 5px; color: var(--dim); font-size: 14px; line-height: 1;
+  display: none; place-items: center; flex: none; }
+.chip:hover .x, .chip.active .x { display: grid; }
+.chip .x:hover { background: #3a3a3e; color: var(--fg); }
+.fav { width: 16px; height: 16px; flex: none; border-radius: 4px; display: grid; place-items: center;
+  font-size: 10px; font-weight: 600; color: var(--bg); background: var(--dim); }
+#newtab { align-self: center; margin-left: 4px; flex: none; }
+#win1 { margin-left: auto; align-self: stretch; display: flex; }
+
+/* ---- navigation row ---- */
+#row2 { position: relative; display: flex; align-items: center; height: 40px; padding-left: 10px; flex: none; }
 .nav { display: flex; align-items: center; gap: 2px; }
 
-.ib { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: var(--fg); opacity: .65; }
+.ib { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: var(--fg); opacity: .65; flex: none; }
 .ib:hover:not(:disabled) { background: var(--hover); opacity: 1; }
 .ib:disabled { opacity: .25; cursor: default; }
 .ib svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -25,7 +49,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 #urltext { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .right { margin-left: auto; display: flex; align-items: center; height: 100%; }
-.win { display: flex; height: 100%; margin-left: 6px; }
+#win2 { display: flex; height: 100%; margin-left: 6px; }
+.win { display: flex; height: 100%; }
 .wb { width: 46px; height: 100%; display: grid; place-items: center; color: var(--fg); opacity: .75; }
 .wb:hover { background: var(--hover); opacity: 1; }
 .wb.close:hover { background: #e81123; color: #fff; }
