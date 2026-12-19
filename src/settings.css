@@ -5,7 +5,7 @@ body{padding:32px}
 button,select,input{font:inherit;color:inherit}
 [hidden]{display:none!important}
 /* The window is transparent; this box is the only thing drawn, so its corners are really round. */
-.box{height:100%;display:flex;background:var(--bg);border:1px solid rgba(255,255,255,.08);border-radius:28px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.box{height:100%;display:flex;background:var(--bg);border:1px solid rgba(255,255,255,.08);border-radius:28px;overflow:hidden}
 nav{width:220px;flex:none;padding:22px 12px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
 h1{font-size:17px;font-weight:600;padding:0 12px 16px}
 .ni{background:none;border:0;text-align:left;padding:9px 12px;border-radius:10px;cursor:pointer;color:var(--dim)}
