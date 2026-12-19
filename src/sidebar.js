@@ -164,7 +164,7 @@ function renderSettings() {
 }
 
 $('new').addEventListener('click', () => invoke('cmd_new_tab'));
-$('gear').addEventListener('click', () => { showSettings = !showSettings; renderSettings(); });
+$('gear').addEventListener('click', () => invoke('cmd_open_settings'));
 
 // Auto-hide: hovering the edge strip slides a second sidebar over the page.
 if (isPeek) {
