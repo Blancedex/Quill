@@ -3,6 +3,7 @@
 //! with no IPC at all. A Home tab is also a local webview (home.html).
 
 use crate::model::*;
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent, WebviewBuilder};
 use tauri::window::Color;
@@ -17,6 +18,10 @@ const INIT_JS: &str = include_str!("inject.js");
 /// Page and Home webviews start in Home's near-black, the command bar in the sidebar grey.
 const PAGE_BG: Color = Color(13, 12, 11, 255);
 const PALETTE_BG: Color = Color(28, 28, 30, 255);
+
+/// Size of the three-line menu; the Settings overlay is sized from the window (`settings_size`).
+const MENU_W: f64 = 252.0;
+const MENU_H: f64 = 392.0;
 
 // ---------- helpers ----------
 
@@ -33,7 +38,24 @@ pub fn bg<F: FnOnce(AppHandle) + Send + 'static>(app: &AppHandle, f: F) {
 
 pub fn push_state(app: &AppHandle) {
     let snap = with(app, |m| m.snapshot());
+    let json = serde_json::to_string(&snap).ok();
     let _ = app.emit("state", snap);
+    // Home pages are local webviews without event access, so the state is pushed into them.
+    if let Some(j) = json {
+        home_eval(app, format!("window.__qState&&window.__qState({j})"));
+    }
+}
+
+/// Run a script in the active tab's webview, but only if that tab is the Home page.
+fn home_eval(app: &AppHandle, js: String) {
+    let id = with(app, |m| {
+        m.active_tab_with_space()
+            .filter(|(t, _)| t.url == HOME_URL)
+            .map(|(t, _)| t.id)
+    });
+    if let Some(wv) = id.and_then(|i| app.get_webview(&tab_label(i))) {
+        let _ = wv.eval(&js);
+    }
 }
 
 fn win_size(app: &AppHandle) -> Option<(Window, f64, f64)> {
@@ -50,8 +72,44 @@ fn rect(x: f64, y: f64, w: f64, h: f64) -> Rect {
     }
 }
 
+/// Focus mode only applies while the Home tab is showing.
+fn focus_on(app: &AppHandle) -> bool {
+    with(app, |m| m.focus && m.active_is_home())
+}
+
+fn horizontal(app: &AppHandle) -> bool {
+    with(app, |m| m.data.layout == "horizontal")
+}
+
+/// Sidebar width: none in the horizontal layout and in focus mode.
 fn side_width(app: &AppHandle) -> f64 {
-    if with(app, |m| m.data.pinned) { SIDEBAR_W } else { EDGE_W }
+    if focus_on(app) || horizontal(app) {
+        0.0
+    } else if with(app, |m| m.data.pinned) {
+        SIDEBAR_W
+    } else {
+        EDGE_W
+    }
+}
+
+/// Height of the top strip: one row, two rows with the horizontal tab row, none in focus mode.
+fn strip_h(app: &AppHandle) -> f64 {
+    if focus_on(app) {
+        0.0
+    } else if horizontal(app) {
+        STRIP_H + TABS_H
+    } else {
+        STRIP_H
+    }
+}
+
+/// Where the address input sits: over the pill in the strip.
+fn pill_top(app: &AppHandle) -> f64 {
+    (strip_h(app) - 34.0).max(6.0)
+}
+
+fn settings_size(w: f64, h: f64) -> (f64, f64) {
+    ((w - 80.0).clamp(480.0, 900.0), (h - 80.0).clamp(360.0, 620.0))
 }
 
 fn tab_label(id: u64) -> String {
@@ -64,23 +122,34 @@ fn tab_label(id: u64) -> String {
 pub fn layout(app: &AppHandle) {
     let Some((win, w, h)) = win_size(app) else { return };
     let side = side_width(app);
+    let top = strip_h(app);
     let active = with(app, |m| m.active_tab_id()).map(tab_label);
     // Below the top strip, and short of the bottom/right resize edges.
-    let body_h = (h - STRIP_H - RESIZE_W).max(1.0);
+    let body_h = (h - top - RESIZE_W).max(1.0);
     if let Some(st) = app.get_webview("strip") {
-        let _ = st.set_bounds(rect(0.0, 0.0, w, STRIP_H));
+        if top > 0.0 {
+            let _ = st.set_bounds(rect(0.0, 0.0, w, top));
+            let _ = st.show();
+        } else {
+            let _ = st.hide();
+        }
     }
     if let Some(sb) = app.get_webview("sidebar") {
-        let _ = sb.set_bounds(rect(0.0, STRIP_H, side, body_h));
+        if side > 0.0 {
+            let _ = sb.set_bounds(rect(0.0, top, side, body_h));
+            let _ = sb.show();
+        } else {
+            let _ = sb.hide();
+        }
     }
     if let Some(pk) = app.get_webview("peek") {
-        let _ = pk.set_bounds(rect(0.0, STRIP_H, SIDEBAR_W, body_h));
+        let _ = pk.set_bounds(rect(0.0, top, SIDEBAR_W, body_h));
     }
     if let Some(e) = app.get_webview("edge-l") {
-        let _ = e.set_bounds(rect(0.0, STRIP_H, RESIZE_W, body_h));
+        let _ = e.set_bounds(rect(0.0, top, RESIZE_W, body_h));
     }
     if let Some(e) = app.get_webview("edge-r") {
-        let _ = e.set_bounds(rect(w - RESIZE_W, STRIP_H, RESIZE_W, body_h));
+        let _ = e.set_bounds(rect(w - RESIZE_W, top, RESIZE_W, body_h));
     }
     if let Some(e) = app.get_webview("edge-b") {
         let _ = e.set_bounds(rect(0.0, h - RESIZE_W, w, RESIZE_W));
@@ -89,7 +158,7 @@ pub fn layout(app: &AppHandle) {
         let label = wv.label().to_string();
         if label.starts_with("tab-") {
             if Some(&label) == active.as_ref() {
-                let _ = wv.set_bounds(rect(side, STRIP_H, w - side - RESIZE_W, body_h));
+                let _ = wv.set_bounds(rect(side, top, w - side - RESIZE_W, body_h));
                 let _ = wv.show();
             } else {
                 let _ = wv.hide();
@@ -99,7 +168,14 @@ pub fn layout(app: &AppHandle) {
     if let Some(p) = app.get_webview("palette") {
         let pw = (w - 40.0).min(640.0);
         let ph = with(app, |m| m.palette_h);
-        let _ = p.set_bounds(rect((w - pw) / 2.0, 64.0, pw, ph));
+        let _ = p.set_bounds(rect((w - pw) / 2.0, pill_top(app), pw, ph));
+    }
+    if let Some(m) = app.get_webview("menu") {
+        let _ = m.set_bounds(rect(w - MENU_W - 10.0, top, MENU_W, MENU_H));
+    }
+    if let Some(s) = app.get_webview("settings") {
+        let (sw, sh) = settings_size(w, h);
+        let _ = s.set_bounds(rect((w - sw) / 2.0, (h - sh) / 2.0, sw, sh));
     }
 }
 
@@ -158,6 +234,7 @@ fn create_tab_webview(app: &AppHandle, tab: &Tab, space_id: &str) -> tauri::Resu
     let window = app.get_window("main").ok_or(tauri::Error::WindowNotFound)?;
     let (_, w, h) = win_size(app).unwrap_or((window.clone(), 1200.0, 800.0));
     let side = side_width(app);
+    let top = strip_h(app);
 
     // Home is one of Quill's own pages: a local webview with IPC, no page scripts, no profile.
     if tab.url == HOME_URL {
@@ -165,8 +242,8 @@ fn create_tab_webview(app: &AppHandle, tab: &Tab, space_id: &str) -> tauri::Resu
             .background_color(PAGE_BG);
         return window.add_child(
         builder,
-        LogicalPosition::new(side, STRIP_H),
-        LogicalSize::new((w - side - RESIZE_W).max(1.0), (h - STRIP_H - RESIZE_W).max(1.0)),
+        LogicalPosition::new(side, top),
+        LogicalSize::new((w - side - RESIZE_W).max(1.0), (h - top - RESIZE_W).max(1.0)),
     );
     }
 
@@ -209,8 +286,8 @@ fn create_tab_webview(app: &AppHandle, tab: &Tab, space_id: &str) -> tauri::Resu
 
     window.add_child(
         builder,
-        LogicalPosition::new(side, STRIP_H),
-        LogicalSize::new((w - side - RESIZE_W).max(1.0), (h - STRIP_H - RESIZE_W).max(1.0)),
+        LogicalPosition::new(side, top),
+        LogicalSize::new((w - side - RESIZE_W).max(1.0), (h - top - RESIZE_W).max(1.0)),
     )
 }
 
@@ -408,6 +485,7 @@ pub fn zoom(app: &AppHandle, delta: f64) {
     if let Some(wv) = active_webview(app) {
         let _ = wv.set_zoom(z);
     }
+    push_state(app);
 }
 
 pub fn toggle_bookmark(app: &AppHandle) {
@@ -590,15 +668,15 @@ pub fn set_peek(app: &AppHandle, on: bool) {
         }
         return;
     }
-    if with(app, |m| m.data.pinned) || app.get_webview("peek").is_some() {
+    if with(app, |m| m.data.pinned) || app.get_webview("peek").is_some() || horizontal(app) || focus_on(app) {
         return;
     }
     if let Some((win, _, h)) = win_size(app) {
         let b = WebviewBuilder::new("peek", WebviewUrl::App("index.html".into()));
         let _ = win.add_child(
             b,
-            LogicalPosition::new(0.0, STRIP_H),
-            LogicalSize::new(SIDEBAR_W, (h - STRIP_H - RESIZE_W).max(1.0)),
+            LogicalPosition::new(0.0, strip_h(app)),
+            LogicalSize::new(SIDEBAR_W, (h - strip_h(app) - RESIZE_W).max(1.0)),
         );
     }
 }
@@ -627,7 +705,7 @@ pub fn open_palette(app: &AppHandle, mode: &str) {
         let pw = (w - 40.0).min(640.0);
         let b = WebviewBuilder::new("palette", WebviewUrl::App("palette.html".into()))
             .background_color(PALETTE_BG);
-        if let Ok(wv) = win.add_child(b, LogicalPosition::new((w - pw) / 2.0, 64.0), LogicalSize::new(pw, ph)) {
+        if let Ok(wv) = win.add_child(b, LogicalPosition::new((w - pw) / 2.0, pill_top(app)), LogicalSize::new(pw, ph)) {
             let _ = wv.set_focus();
         }
     }
@@ -936,5 +1014,159 @@ pub async fn cmd_win_resize(app: AppHandle, dir: String) {
         if let Ok(d) = serde_json::from_value(serde_json::Value::String(name.to_string())) {
             let _ = w.start_resize_dragging(d);
         }
+    }
+}
+
+// ---------- menu, Settings overlay, layout, focus mode, Home helpers ----------
+
+static MENU_CLOSED: OnceLock<Mutex<Option<Instant>>> = OnceLock::new();
+
+fn close_overlay(app: &AppHandle, label: &str) {
+    if let Some(v) = app.get_webview(label) {
+        let _ = v.close();
+        if label == "menu" {
+            let t = MENU_CLOSED.get_or_init(|| Mutex::new(None));
+            *t.lock().unwrap() = Some(Instant::now());
+        }
+    }
+    if let Some(wv) = active_webview(app) {
+        let _ = wv.set_focus();
+    }
+}
+
+/// The three-line menu. Clicking its button while it is open closes it again: the menu
+/// closes itself when it loses focus, so a close in the last moments counts as "was open".
+pub fn open_menu(app: &AppHandle) {
+    if app.get_webview("menu").is_some() {
+        close_overlay(app, "menu");
+        return;
+    }
+    let recently = MENU_CLOSED
+        .get_or_init(|| Mutex::new(None))
+        .lock()
+        .unwrap()
+        .map(|t| t.elapsed() < Duration::from_millis(300))
+        .unwrap_or(false);
+    if recently {
+        return;
+    }
+    if let Some((win, w, _)) = win_size(app) {
+        let top = strip_h(app);
+        let b = WebviewBuilder::new("menu", WebviewUrl::App("menu.html".into()))
+            .background_color(PALETTE_BG);
+        if let Ok(wv) = win.add_child(
+            b,
+            LogicalPosition::new(w - MENU_W - 10.0, top),
+            LogicalSize::new(MENU_W, MENU_H),
+        ) {
+            let _ = wv.set_focus();
+        }
+    }
+}
+
+pub fn open_settings(app: &AppHandle) {
+    if let Some(s) = app.get_webview("settings") {
+        let _ = s.set_focus();
+        return;
+    }
+    if let Some((win, w, h)) = win_size(app) {
+        let (sw, sh) = settings_size(w, h);
+        let b = WebviewBuilder::new("settings", WebviewUrl::App("settings.html".into()))
+            .background_color(PALETTE_BG);
+        if let Ok(wv) = win.add_child(
+            b,
+            LogicalPosition::new((w - sw) / 2.0, (h - sh) / 2.0),
+            LogicalSize::new(sw, sh),
+        ) {
+            let _ = wv.set_focus();
+        }
+    }
+}
+
+/// Open a side panel on the Home page (History, Bookmarks, Downloads, Extensions).
+fn show_home_panel(app: &AppHandle, name: &str) {
+    let name = name.to_string();
+    if with(app, |m| m.active_is_home()) {
+        home_eval(app, format!("window.__qPanel&&window.__qPanel({name:?})"));
+    } else {
+        bg(app, move |a| {
+            open_tab(&a, HOME_URL.to_string());
+            std::thread::sleep(Duration::from_millis(700));
+            home_eval(&a, format!("window.__qPanel&&window.__qPanel({name:?})"));
+        });
+    }
+}
+
+#[tauri::command]
+pub async fn cmd_open_menu(app: AppHandle) {
+    open_menu(&app);
+}
+
+#[tauri::command]
+pub async fn cmd_close_overlay(app: AppHandle, label: String) {
+    if label == "menu" || label == "settings" {
+        close_overlay(&app, &label);
+    }
+}
+
+#[tauri::command]
+pub async fn cmd_open_settings(app: AppHandle) {
+    open_settings(&app);
+}
+
+#[tauri::command]
+pub async fn cmd_menu_action(app: AppHandle, id: String) {
+    close_overlay(&app, "menu");
+    match id.as_str() {
+        "history" | "bookmarks" | "downloads" | "extensions" => show_home_panel(&app, &id),
+        "settings" => open_settings(&app),
+        "clear_data" => clear_space_data(&app),
+        other => menu_action(&app, other),
+    }
+}
+
+#[tauri::command]
+pub async fn cmd_zoom(app: AppHandle, delta: f64) {
+    zoom(&app, delta);
+}
+
+#[tauri::command]
+pub async fn cmd_set_layout(app: AppHandle, name: String) {
+    if name != "vertical" && name != "horizontal" {
+        return;
+    }
+    if let Some(p) = app.get_webview("peek") {
+        let _ = p.close();
+    }
+    with(&app, |m| {
+        m.data.layout = name;
+        m.save();
+    });
+    layout(&app);
+    push_state(&app);
+}
+
+#[tauri::command]
+pub async fn cmd_focus(app: AppHandle, on: bool) {
+    with(&app, |m| m.focus = on);
+    layout(&app);
+    push_state(&app);
+}
+
+#[tauri::command]
+pub fn home_history(state: State) -> Vec<HistoryItem> {
+    state.0.lock().unwrap().recent_history(60)
+}
+
+/// Change some Home settings (blur, pan, widgets, ...). Other fields are left alone.
+#[tauri::command]
+pub async fn cmd_home_patch(app: AppHandle, patch: serde_json::Value) {
+    let home = with(&app, |m| {
+        m.patch_home(patch);
+        m.save();
+        m.data.home.clone()
+    });
+    if let Ok(j) = serde_json::to_string(&home) {
+        home_eval(&app, format!("window.__qHome&&window.__qHome({j})"));
     }
 }
