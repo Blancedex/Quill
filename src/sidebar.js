@@ -9,6 +9,7 @@ const isPeek = label === 'peek';
 let S = null;
 let showSettings = false;
 let confirming = null;
+let lastSig = '';
 
 if (isPeek) document.body.classList.add('peek');
 
@@ -22,17 +23,29 @@ function el(tag, cls, text) {
 function host(u) {
   try { return new URL(u).hostname.replace(/^www\./, ''); } catch (_) { return u; }
 }
+
+// Favicons already loaded (origin -> Image) or known to be missing (origin -> false).
+// Without this every re-render showed the letter badge again until the icon reloaded.
+const favCache = new Map();
 function fav(url) {
   const f = el('span', 'fav');
   const h = host(url);
   const letter = (h[0] || '·').toUpperCase();
   f.textContent = letter;
+  const show = (img) => { f.textContent = ''; f.style.background = 'none'; f.appendChild(img.cloneNode()); };
   try {
     const u = new URL(url);
     if (u.protocol === 'https:' || u.protocol === 'http:') {
-      const img = new Image();
-      img.onload = () => { f.textContent = ''; f.style.background = 'none'; f.appendChild(img); };
-      img.src = u.origin + '/favicon.ico';
+      const key = u.origin;
+      const hit = favCache.get(key);
+      if (hit) {
+        show(hit);
+      } else if (hit !== false) {
+        const img = new Image();
+        img.onload = () => { favCache.set(key, img); show(img); };
+        img.onerror = () => favCache.set(key, false);
+        img.src = key + '/favicon.ico';
+      }
     }
   } catch (_) {}
   return f;
@@ -61,8 +74,22 @@ function row(item, opts) {
   return r;
 }
 
+// Only what is drawn: if none of it changed, the list is left alone, so a row under the
+// mouse is not rebuilt (that reset its hover state and its favicon on every state push).
+function signature() {
+  return JSON.stringify([
+    isPeek, S.pinned, S.active_tab, S.current, S.engine, S.sleep_minutes, showSettings, confirming,
+    S.tabs.map((t) => [t.id, t.title, t.url, t.loading, t.asleep]),
+    S.bookmarks.map((b) => [b.title, b.url]),
+    S.spaces.map((s) => [s.name, s.hue, s.count]),
+  ]);
+}
+
 function render() {
   if (!S) return;
+  const sig = signature();
+  if (sig === lastSig) return;
+  lastSig = sig;
   document.body.classList.toggle('collapsed', !S.pinned && !isPeek);
 
   const list = $('list');
@@ -151,8 +178,8 @@ function renderSettings() {
   box.appendChild(nm);
 
   const twice = (key, text, action) => btn(confirming === key ? 'Click again to confirm' : text, () => {
-    if (confirming === key) { confirming = null; action(); renderSettings(); }
-    else { confirming = key; renderSettings(); setTimeout(() => { if (confirming === key) { confirming = null; renderSettings(); } }, 3000); }
+    if (confirming === key) { confirming = null; action(); lastSig = ''; render(); }
+    else { confirming = key; lastSig = ''; render(); setTimeout(() => { if (confirming === key) { confirming = null; lastSig = ''; render(); } }, 3000); }
   }, 'danger');
 
   box.appendChild(btn('Hide sidebar  Ctrl+\\', () => invoke('cmd_toggle_sidebar')));
