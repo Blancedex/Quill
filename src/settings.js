@@ -5,6 +5,12 @@ const $ = (id) => document.getElementById(id);
 const ENGINES = [['duckduckgo', 'DuckDuckGo'], ['google', 'Google'], ['brave', 'Brave'], ['kagi', 'Kagi']];
 let S = null;
 
+// Left navigation: one page at a time.
+document.querySelectorAll('.ni').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('.ni').forEach((n) => n.classList.toggle('on', n === b));
+  document.querySelectorAll('section').forEach((p) => { p.hidden = p.id !== 'p-' + b.dataset.p; });
+}));
+
 const close = () => invoke('cmd_close_overlay', { label: 'settings' });
 $('x').addEventListener('click', close);
 addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
