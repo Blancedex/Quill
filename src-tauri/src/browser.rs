@@ -3,6 +3,7 @@
 //! with no IPC at all. A Home tab is also a local webview (home.html).
 
 use crate::model::*;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent, WebviewBuilder};
@@ -125,6 +126,12 @@ fn placed() -> &'static Mutex<std::collections::HashMap<String, [f64; 4]>> {
     P.get_or_init(|| Mutex::new(std::collections::HashMap::new()))
 }
 
+/// Last shown/hidden state given to a webview; an unchanged state is not sent again.
+fn vis() -> &'static Mutex<std::collections::HashMap<String, bool>> {
+    static V: OnceLock<Mutex<std::collections::HashMap<String, bool>>> = OnceLock::new();
+    V.get_or_init(|| Mutex::new(std::collections::HashMap::new()))
+}
+
 /// Page webviews start hidden and are shown once the page has really started to paint
 /// (title set, load finished, or after 2 s). A brand-new WebView2 is white for a moment.
 fn unrevealed() -> &'static Mutex<std::collections::HashSet<String>> {
@@ -140,6 +147,7 @@ fn reveal(app: &AppHandle, id: u64) {
 
 fn forget(label: &str) {
     placed().lock().unwrap().remove(label);
+    vis().lock().unwrap().remove(label);
 }
 
 fn put(wv: &Webview, x: f64, y: f64, w: f64, h: f64) {
@@ -152,30 +160,108 @@ fn put(wv: &Webview, x: f64, y: f64, w: f64, h: f64) {
     let _ = wv.set_bounds(rect(x, y, w, h));
 }
 
+fn set_vis(wv: &Webview, on: bool) {
+    {
+        let mut v = vis().lock().unwrap();
+        if v.get(wv.label()) == Some(&on) {
+            return;
+        }
+        v.insert(wv.label().to_string(), on);
+    }
+    if on {
+        let _ = wv.show();
+    } else {
+        let _ = wv.hide();
+    }
+}
+
 // ---------- layout ----------
 
+/// Everything layout needs from the model, read under ONE lock.
+struct Ctx {
+    focus: bool,
+    horiz: bool,
+    pinned: bool,
+    active: Option<String>,
+    palette_h: f64,
+}
+
+fn ctx(app: &AppHandle) -> Ctx {
+    with(app, |m| Ctx {
+        focus: m.focus && m.active_is_home(),
+        horiz: m.data.layout == "horizontal",
+        pinned: m.data.pinned,
+        active: m.active_tab_with_space().map(|(t, _)| label_of(&t)),
+        palette_h: m.palette_h,
+    })
+}
+
+static LAYOUT_PENDING: AtomicBool = AtomicBool::new(false);
+static LAST_LAYOUT: OnceLock<Mutex<Instant>> = OnceLock::new();
+
+/// Window resize events fire for every pixel. This runs at most one layout per ~16 ms
+/// (one frame) and always finishes with a layout for the last size.
+pub fn request_layout(app: &AppHandle) {
+    const GAP: Duration = Duration::from_millis(16);
+    let last = LAST_LAYOUT.get_or_init(|| {
+        Mutex::new(Instant::now().checked_sub(Duration::from_secs(1)).unwrap_or_else(Instant::now))
+    });
+    let wait = GAP.checked_sub(last.lock().unwrap().elapsed());
+    match wait {
+        None => {
+            *last.lock().unwrap() = Instant::now();
+            layout(app);
+        }
+        Some(rem) => {
+            if !LAYOUT_PENDING.swap(true, Ordering::SeqCst) {
+                let a = app.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(rem);
+                    LAYOUT_PENDING.store(false, Ordering::SeqCst);
+                    *last.lock().unwrap() = Instant::now();
+                    layout(&a);
+                });
+            }
+        }
+    }
+}
+
 /// Put every webview where it belongs. Only the active tab is shown.
+/// One pass: one model read, and a bounds or visibility change is only sent when it differs
+/// from what the webview already has.
 pub fn layout(app: &AppHandle) {
     let Some((win, w, h)) = win_size(app) else { return };
-    let side = side_width(app);
-    let top = strip_h(app);
-    let active = with(app, |m| m.active_tab_with_space()).map(|(t, _)| label_of(&t));
+    let c = ctx(app);
+    let side = if c.focus || c.horiz {
+        0.0
+    } else if c.pinned {
+        SIDEBAR_W
+    } else {
+        EDGE_W
+    };
+    let top = if c.focus {
+        0.0
+    } else if c.horiz {
+        STRIP_H + TABS_H
+    } else {
+        STRIP_H
+    };
     // Below the top strip, and short of the bottom/right resize edges.
     let body_h = (h - top - RESIZE_W).max(1.0);
     if let Some(st) = app.get_webview("strip") {
         if top > 0.0 {
             put(&st, 0.0, 0.0, w, top);
-            let _ = st.show();
+            set_vis(&st, true);
         } else {
-            let _ = st.hide();
+            set_vis(&st, false);
         }
     }
     if let Some(sb) = app.get_webview("sidebar") {
         if side > 0.0 {
             put(&sb, 0.0, top, side, body_h);
-            let _ = sb.show();
+            set_vis(&sb, true);
         } else {
-            let _ = sb.hide();
+            set_vis(&sb, false);
         }
     }
     if let Some(pk) = app.get_webview("peek") {
@@ -191,28 +277,29 @@ pub fn layout(app: &AppHandle) {
         put(&e, 0.0, h - RESIZE_W, w, RESIZE_W);
     }
     // While the new page is still hidden (not painted yet) the old one stays on screen.
-    let hold = active
+    let hold = c
+        .active
         .as_ref()
         .map(|a| unrevealed().lock().unwrap().contains(a))
         .unwrap_or(false);
     for wv in win.webviews() {
         let label = wv.label().to_string();
         if label.starts_with("tab-") || label == HOME_LABEL {
-            if Some(&label) == active.as_ref() {
+            if Some(&label) == c.active.as_ref() {
                 if hold {
                     continue;
                 }
                 put(&wv, side, top, w - side - RESIZE_W, body_h);
-                let _ = wv.show();
+                set_vis(&wv, true);
             } else if !hold {
-                let _ = wv.hide();
+                set_vis(&wv, false);
             }
         }
     }
     if let Some(p) = app.get_webview("palette") {
         let pw = (w - 40.0).min(640.0);
-        let ph = with(app, |m| m.palette_h);
-        let _ = p.set_bounds(rect((w - pw) / 2.0, pill_top(app), pw, ph));
+        let pill = (top - 34.0).max(6.0);
+        let _ = p.set_bounds(rect((w - pw) / 2.0, pill, pw, c.palette_h));
     }
     if let Some(m) = app.get_webview("menu") {
         let _ = m.set_bounds(rect(w - MENU_W - 10.0, top, MENU_W, MENU_H));
@@ -442,6 +529,7 @@ pub fn close_tab(app: &AppHandle, id: u64) {
         let _ = wv.hide();
         let _ = wv.close();
     }
+    forget(&tab_label(id));
     sync(app);
     if empty {
         // Never leave a blank window behind: fall back to the Home page.
@@ -683,21 +771,53 @@ pub fn rename_space(app: &AppHandle, i: usize, name: String) {
 }
 
 pub fn delete_space(app: &AppHandle, i: usize) {
-    let ids: Vec<u64> = with(app, |m| {
+    // Any space can be deleted (Settings lists them all), so the current index must follow
+    // the space the user is in, not just stay in range.
+    let gone: Option<(String, Vec<u64>)> = with(app, |m| {
         if m.data.spaces.len() < 2 || i >= m.data.spaces.len() {
-            return vec![];
+            return None;
         }
         let removed = m.data.spaces.remove(i);
+        if i < m.data.current {
+            m.data.current -= 1;
+        }
         m.data.current = m.data.current.min(m.data.spaces.len() - 1);
         m.save();
-        removed.tabs.iter().map(|t| t.id).collect()
+        let ids = removed.tabs.iter().map(|t| t.id).collect();
+        Some((removed.id, ids))
     });
+    let Some((space_id, ids)) = gone else { return };
     for id in ids {
         if let Some(wv) = app.get_webview(&tab_label(id)) {
             let _ = wv.close();
         }
+        forget(&tab_label(id));
+        with(app, |m| {
+            m.awake.remove(&id);
+            m.slept.remove(&id);
+            m.last_active.remove(&id);
+        });
     }
     sync(app);
+    remove_space_profile(app, &space_id);
+}
+
+/// Delete the WebView2 profile folder of a deleted space. WebView2 releases the files a
+/// little after the last webview closes, so the removal is retried a few times.
+fn remove_space_profile(app: &AppHandle, space_id: &str) {
+    let pid: [u8; 16] = uuid::Uuid::parse_str(space_id).map(|u| *u.as_bytes()).unwrap_or([0u8; 16]);
+    if pid == [0u8; 16] {
+        return;
+    }
+    let a = app.clone();
+    std::thread::spawn(move || {
+        for _ in 0..5 {
+            std::thread::sleep(Duration::from_millis(1500));
+            if a.remove_profile(pid).is_ok() {
+                return;
+            }
+        }
+    });
 }
 
 pub fn clear_space_data(app: &AppHandle) {
