@@ -24,14 +24,31 @@
     <div id="meta"></div>
   </section>
 
-  <aside id="rail">
-    <button data-name="Downloads" title="Downloads"><svg viewBox="0 0 24 24"><path d="M4 15v4h16v-4M8 11l4 4 4-4M12 15V4"/></svg></button>
-    <button data-name="Bookmarks" title="Bookmarks"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></button>
-    <button data-name="Extensions" title="Extensions"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg></button>
-    <button data-name="History" title="History"><svg viewBox="0 0 24 24"><path d="M12 7v5l3 2M21 12a9 9 0 11-3-6.7"/></svg></button>
-    <button data-name="Settings" title="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4"/></svg></button>
-    <button data-name="Edit canvas" title="Edit canvas"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>
+  <div class="w" id="wtasks">
+    <h3>Quick tasks</h3>
+    <div id="tlist"></div>
+    <form id="tadd"><input id="tin" type="text" placeholder="Add a task" maxlength="120" autocomplete="off"></form>
+  </div>
+  <div class="w" id="wfocus">
+    <h3>Focus timer</h3>
+    <div id="fdisp">25:00</div>
+    <div class="wbtns"><button id="fgo">Start</button><button id="freset">Reset</button></div>
+  </div>
+
+  <aside id="panel">
+    <header><span id="ptitle"></span><button id="pclose" title="Close">✕</button></header>
+    <div id="plist"></div>
   </aside>
+
+  <aside id="rail">
+    <button data-panel="downloads" title="Downloads"><svg viewBox="0 0 24 24"><path d="M4 15v4h16v-4M8 11l4 4 4-4M12 15V4"/></svg></button>
+    <button data-panel="bookmarks" title="Bookmarks"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></button>
+    <button data-panel="extensions" title="Extensions"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg></button>
+    <button data-panel="history" title="History"><svg viewBox="0 0 24 24"><path d="M12 7v5l3 2M21 12a9 9 0 11-3-6.7"/></svg></button>
+    <button id="rset" title="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4"/></svg></button>
+  </aside>
+
+  <div id="ws"><div id="wsl"></div><button id="wsadd" title="New space">+</button><button id="wsfocus" title="Focus mode"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
 
   <div id="toast"></div>
   <script src="home.js"></script>
