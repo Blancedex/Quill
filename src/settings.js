@@ -11,12 +11,60 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
 
 for (const [v, n] of ENGINES) { const o = document.createElement('option'); o.value = v; o.textContent = n; $('engine').appendChild(o); }
 
+// Spaces: rename in place, delete with a second click. The list is only rebuilt when the
+// names change and never while a name is being typed, or typing would lose focus.
+let spacesSig = '';
+function paintSpaces() {
+  const box = $('spaces');
+  const a = document.activeElement;
+  if (a && a.classList && a.classList.contains('nm')) return;
+  const sig = JSON.stringify([S.current, S.spaces.map((s) => s.name)]);
+  if (sig === spacesSig) return;
+  spacesSig = sig;
+  box.replaceChildren();
+  S.spaces.forEach((s, i) => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const inp = document.createElement('input');
+    inp.className = 'nm';
+    inp.maxLength = 40;
+    inp.value = s.name;
+    inp.title = i === S.current ? 'Current space' : 'Space';
+    inp.addEventListener('change', () => {
+      const v = inp.value.trim();
+      if (v && v !== s.name) invoke('cmd_rename_space', { index: i, name: v });
+      else inp.value = s.name;
+    });
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); });
+    row.appendChild(inp);
+    if (S.spaces.length > 1) {
+      const b = document.createElement('button');
+      b.className = 'btn danger';
+      b.textContent = 'Delete';
+      let t = 0;
+      b.addEventListener('click', () => {
+        if (!b.classList.contains('confirm')) {
+          b.classList.add('confirm');
+          b.textContent = 'Sure?';
+          t = setTimeout(() => { b.classList.remove('confirm'); b.textContent = 'Delete'; }, 3000);
+        } else {
+          clearTimeout(t);
+          invoke('cmd_delete_space', { index: i });
+        }
+      });
+      row.appendChild(b);
+    }
+    box.appendChild(row);
+  });
+}
+
 function paint() {
   if (!S) return;
   document.querySelectorAll('#layout button').forEach((b) => b.classList.toggle('on', b.dataset.v === S.layout));
   $('pinned').classList.toggle('on', !!S.pinned);
   $('sleep').value = String(S.sleep_minutes);
   $('engine').value = ENGINES.some(([v]) => v === S.engine) ? S.engine : 'duckduckgo';
+  paintSpaces();
 }
 
 let last = 0;
