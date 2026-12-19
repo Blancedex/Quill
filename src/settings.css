@@ -11,6 +11,8 @@ h1{font-size:15px;font-weight:600}
 h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:18px 0 6px;font-weight:600}
 .row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:36px;border-bottom:1px solid var(--line)}
 .row:last-child{border-bottom:0}
+.sub{color:var(--dim);margin:12px 0 2px}
+input.nm{background:#262628;border:1px solid var(--line);border-radius:8px;padding:5px 8px;width:220px;-webkit-user-select:text;user-select:text}
 input[type=range]{width:200px;accent-color:#d8d8dc}
 select{background:#262628;border:1px solid var(--line);border-radius:8px;padding:5px 8px}
 .btn{background:#262628;border:1px solid var(--line);border-radius:8px;padding:5px 12px;cursor:pointer}
