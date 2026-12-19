@@ -67,7 +67,7 @@ fn main() {
         .on_window_event(|window, event| {
             if window.label() == "main" {
                 match event {
-                    tauri::WindowEvent::Resized(_) => browser::layout(window.app_handle()),
+                    tauri::WindowEvent::Resized(_) => browser::request_layout(window.app_handle()),
                     tauri::WindowEvent::Focused(on) => keys::set_active(window.app_handle(), *on),
                     _ => {}
                 }
