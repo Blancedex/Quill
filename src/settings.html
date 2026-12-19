@@ -1,0 +1,40 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="settings.css"></head>
+<body>
+<div class="box">
+  <header><h1>Settings</h1><button id="x" title="Close">✕</button></header>
+  <div class="body">
+    <section><h2>Appearance</h2>
+      <div class="row"><span>Theme</span><div class="seg"><button class="on">Dark</button><button disabled title="Soon">Light</button><button disabled title="Soon">System</button></div></div>
+      <div class="row"><span>Blur</span><input type="range" id="blur" min="0" max="80" step="1"></div>
+      <div class="row"><span>Exposure</span><input type="range" id="exposure" min="0.4" max="1.4" step="0.01"></div>
+      <div class="row"><span>Opacity</span><input type="range" id="opacity" min="0" max="1" step="0.01"></div>
+      <div class="row"><span>Background position</span><button class="btn" id="resetpan">Reset</button></div>
+      <div class="row"><span>Wallpaper</span><button class="btn" disabled>Choose image · Soon</button></div>
+    </section>
+    <section><h2>Tabs &amp; layout</h2>
+      <div class="row"><span>Tab layout</span><div class="seg" id="layout"><button data-v="vertical">Vertical</button><button data-v="horizontal">Horizontal</button></div></div>
+      <div class="row"><span>Keep sidebar open</span><button class="tg" id="pinned"></button></div>
+    </section>
+    <section><h2>Performance</h2>
+      <div class="row"><span>Sleep unused tabs after</span>
+        <select id="sleep"><option value="0">Never</option><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">60 min</option></select></div>
+    </section>
+    <section><h2>Search</h2>
+      <div class="row"><span>Search engine</span><select id="engine"></select></div>
+    </section>
+    <section><h2>Privacy</h2>
+      <div class="row"><span>Clear history</span><button class="btn danger" id="ch">Clear</button></div>
+      <div class="row"><span>Clear site data of this space</span><button class="btn danger" id="cs">Clear</button></div>
+    </section>
+    <section><h2>Shortcuts</h2>
+      <div class="row"><span>New tab</span><kbd>Ctrl+T</kbd></div>
+      <div class="row"><span>Close tab</span><kbd>Ctrl+W</kbd></div>
+      <div class="row"><span>Search / address</span><kbd>Ctrl+L</kbd></div>
+      <div class="row"><span>Zoom in / out / reset</span><kbd>Ctrl +  −  0</kbd></div>
+    </section>
+  </div>
+</div>
+<script src="settings.js"></script>
+</body></html>
