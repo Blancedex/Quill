@@ -74,3 +74,50 @@ button, input { font: inherit; color: inherit; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01ms !important; } }
+
+/* ---- widgets ---- */
+.w { position: fixed; z-index: 10; width: 230px; padding: 14px 16px; border-radius: 16px; cursor: default;
+  background: rgba(30, 28, 26, .55); border: 1px solid var(--line);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
+  transition: opacity .25s, transform .25s; }
+.w h3 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--mut); font-weight: 600; margin-bottom: 8px; }
+#wtasks { right: 64px; top: 90px; }
+#wfocus { right: 64px; top: 330px; }
+.task { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 13px; }
+.task span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task.done span { text-decoration: line-through; color: var(--dim); }
+.task button { background: none; border: 0; color: var(--dim); cursor: pointer; font-size: 15px; }
+.task input { accent-color: #d8d8dc; }
+#tin { width: 100%; margin-top: 6px; background: rgba(255,255,255,.06); border: 1px solid var(--line); border-radius: 9px; padding: 6px 9px; color: var(--fg); font: inherit; font-size: 13px; outline: 0; }
+#fdisp { font-size: 34px; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+.wbtns { display: flex; gap: 6px; margin-top: 8px; }
+.wbtns button { background: rgba(255,255,255,.08); border: 0; border-radius: 8px; color: var(--fg); padding: 5px 12px; cursor: pointer; font: inherit; font-size: 12px; }
+.wbtns button:hover { background: rgba(255,255,255,.14); }
+body.paneled .w { opacity: 0; pointer-events: none; transform: translateX(16px); }
+
+/* ---- side panel ---- */
+#panel { position: fixed; z-index: 25; right: 56px; top: 70px; bottom: 90px; width: 300px; border-radius: 16px;
+  background: rgba(30, 28, 26, .72); border: 1px solid var(--line); display: flex; flex-direction: column; cursor: default;
+  -webkit-backdrop-filter: blur(22px) saturate(1.2); backdrop-filter: blur(22px) saturate(1.2);
+  box-shadow: 0 18px 44px rgba(0,0,0,.45); opacity: 0; pointer-events: none; transform: translateX(16px); transition: opacity .25s, transform .25s; }
+body.paneled #panel { opacity: 1; pointer-events: auto; transform: none; }
+#panel header { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 8px; font-weight: 600; }
+#pclose { background: none; border: 0; color: var(--mut); cursor: pointer; width: 26px; height: 26px; border-radius: 8px; }
+#pclose:hover { background: var(--hov); }
+#plist { overflow: auto; padding: 4px 8px 12px; }
+.prow { padding: 8px 10px; border-radius: 10px; cursor: pointer; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prow:hover { background: var(--hov); }
+.pnote { padding: 10px; color: var(--mut); font-size: 13px; }
+
+/* ---- workspace pill ---- */
+#ws { position: fixed; z-index: 20; left: 50%; bottom: 26px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px;
+  padding: 5px; border-radius: 999px; background: rgba(30,28,26,.55); border: 1px solid var(--line); cursor: default;
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+#wsl { display: flex; gap: 2px; }
+#ws button { background: none; border: 0; color: var(--mut); border-radius: 999px; padding: 5px 12px; cursor: pointer; font: inherit; font-size: 12px; display: grid; place-items: center; }
+#ws button:hover { background: var(--hov); color: var(--fg); }
+#ws .sp.on { background: rgba(255,255,255,.14); color: var(--fg); }
+#ws svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---- focus mode: only the search and the clock ---- */
+body.focus .w, body.focus #rail, body.focus .wm, body.focus #ws, body.focus #panel { opacity: 0; pointer-events: none; }
