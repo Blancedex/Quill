@@ -1,5 +1,5 @@
-// Top strip: navigation, address pill and the window buttons (there is no native title bar).
-// Page titles and URLs are untrusted: only ever set via textContent.
+// Top strip: tabs (horizontal layout), navigation, address pill, menu and the window buttons
+// (there is no native title bar). Page titles and URLs are untrusted: only ever set via textContent.
 const T = window.__TAURI__;
 const invoke = (cmd, args) => T.core.invoke(cmd, args || {});
 const $ = (id) => document.getElementById(id);
@@ -17,8 +17,51 @@ function shown(url) {
   }
 }
 
+function letter(t) {
+  if (t.url === HOME) return 'H';
+  try { return (new URL(t.url).hostname.replace(/^www\./, '')[0] || '·').toUpperCase(); } catch (_) { return '·'; }
+}
+
+function chip(t, active) {
+  const c = document.createElement('div');
+  c.className = 'chip' + (active ? ' active' : '') + (t.asleep ? ' asleep' : '') + (t.loading ? ' loading' : '');
+  const title = t.url === HOME ? 'Home' : (t.title || shown(t.url));
+  c.title = title;
+  const f = document.createElement('span');
+  f.className = 'fav';
+  f.textContent = letter(t);
+  const n = document.createElement('span');
+  n.className = 't';
+  n.textContent = title;
+  const x = document.createElement('button');
+  x.className = 'x';
+  x.title = 'Close tab';
+  x.textContent = '×';
+  x.addEventListener('click', (e) => { e.stopPropagation(); invoke('cmd_close_tab', { id: t.id }); });
+  c.append(f, n, x);
+  c.addEventListener('click', () => invoke('cmd_activate_tab', { id: t.id }));
+  // Middle-click closes a tab; mousedown is cancelled so Windows does not start auto-scroll.
+  c.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
+  c.addEventListener('auxclick', (e) => {
+    if (e.button !== 1) return;
+    e.preventDefault();
+    invoke('cmd_close_tab', { id: t.id });
+  });
+  return c;
+}
+
 function render() {
   if (!S) return;
+  const horizontal = S.layout === 'horizontal';
+  document.body.classList.toggle('h', horizontal);
+  // The window buttons live in the tab row when there is one, otherwise in the navigation row.
+  const dest = $(horizontal ? 'win1' : 'win2');
+  if ($('win').parentNode !== dest) dest.appendChild($('win'));
+
+  if (horizontal) {
+    $('tabs').replaceChildren(...S.tabs.map((t) => chip(t, t.id === S.active_tab)));
+  }
+
   const t = S.tabs.find((x) => x.id === S.active_tab);
   const home = !!t && t.url === HOME;
   $('urltext').textContent = t ? shown(t.url) : '';
@@ -34,6 +77,8 @@ $('forward').addEventListener('click', () => invoke('cmd_forward'));
 $('reload').addEventListener('click', () => invoke('cmd_reload'));
 $('star').addEventListener('click', () => invoke('cmd_toggle_bookmark'));
 $('pill').addEventListener('click', () => invoke('cmd_open_location'));
+$('menu').addEventListener('click', () => invoke('cmd_open_menu'));
+$('newtab').addEventListener('click', () => invoke('cmd_new_tab'));
 $('wmin').addEventListener('click', () => invoke('cmd_win_min'));
 $('wmax').addEventListener('click', () => invoke('cmd_win_max'));
 $('wclose').addEventListener('click', () => invoke('cmd_win_close'));
@@ -41,7 +86,7 @@ $('wclose').addEventListener('click', () => invoke('cmd_win_close'));
 // Drag the window by any empty part of the strip; double-click toggles maximize.
 // A double-click has to be caught on the second mousedown: a native drag swallows the click.
 $('strip').addEventListener('mousedown', (e) => {
-  if (e.button !== 0 || e.target.closest('button, .rz')) return;
+  if (e.button !== 0 || e.target.closest('button, .rz, .chip')) return;
   if (e.detail === 2) invoke('cmd_win_max');
   else invoke('cmd_win_drag');
 });
