@@ -144,6 +144,8 @@ pub struct Model {
     pub palette_h: f64,
     /// Tabs that currently have a live webview.
     pub awake: HashSet<u64>,
+    /// Tabs whose webview was really closed by the sleeper (only these count as "freed").
+    pub slept: HashSet<u64>,
     pub last_active: HashMap<u64, Instant>,
     /// (mode, prefill) for the command bar that is open or about to open
     pub palette: Option<(String, String)>,
@@ -231,6 +233,7 @@ impl Model {
             zoom: 1.0,
             palette_h: 72.0,
             awake: HashSet::new(),
+            slept: HashSet::new(),
             last_active: HashMap::new(),
             palette: None,
             focus: false,
@@ -369,7 +372,7 @@ impl Model {
                     url: t.url.clone(),
                     title: t.title.clone(),
                     loading: t.loading,
-                    asleep: !self.awake.contains(&t.id),
+                    asleep: t.url != HOME_URL && !self.awake.contains(&t.id),
                 })
                 .collect(),
             active_tab: sp.active,
@@ -392,7 +395,7 @@ impl Model {
             .spaces
             .iter()
             .flat_map(|s| s.tabs.iter())
-            .filter(|t| t.url != HOME_URL && !self.awake.contains(&t.id))
+            .filter(|t| t.url != HOME_URL && self.slept.contains(&t.id))
             .count();
         HomeInit {
             settings: self.data.home.clone(),
