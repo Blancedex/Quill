@@ -30,8 +30,12 @@ function applySettings() {
   // No live filters (they made the GPU work on every window move). The default wallpaper is
   // already soft gradients, so blur only matters for a picked image (not built yet).
   const e = Number(s.exposure) || 1;
-  $('exp').style.background = e < 1 ? 'rgba(0,0,0,' + (1 - e) + ')' : 'rgba(255,255,255,' + ((e - 1) * 0.35) + ')';
+  const x = $('exp');
+  if (x) x.style.background = e < 1 ? 'rgba(0,0,0,' + (1 - e) + ')' : 'rgba(255,255,255,' + ((e - 1) * 0.35) + ')';
   wp.style.setProperty('--wo', s.opacity);
+  // Blur = how soft the default wallpaper's light patches are (no live filter, so no GPU cost).
+  const b = Number(s.blur);
+  wp.style.setProperty('--st', (50 + (isNaN(b) ? 40 : b) * 0.55).toFixed(1) + '%');
 }
 function savePan() {
   H.settings.pan_x = Math.round(pan.x);
@@ -86,6 +90,7 @@ function tick() {
   }
   $('meta').textContent = parts.join(' \u00b7 ');
 }
+tick(); // clock shows at once
 setInterval(() => { if (!document.hidden) tick(); }, 5000);
 
 async function refresh() {
@@ -245,6 +250,48 @@ $('fgo').addEventListener('click', () => {
 $('freset').addEventListener('click', () => { clearInterval(ftimer); ftimer = 0; fleft = fmin * 60; drawTimer(); });
 
 // ---------- workspace pill and focus mode ----------
+function closeCtx() { const c = document.getElementById('ctx'); if (c) c.remove(); }
+function ctxMenu(anchor, i, name) {
+  closeCtx();
+  const m = document.createElement('div');
+  m.id = 'ctx';
+  m.className = 'ctx';
+  m.addEventListener('click', (ev) => ev.stopPropagation());
+  const item = (text, fn) => {
+    const b = document.createElement('button');
+    b.textContent = text;
+    b.addEventListener('click', () => fn(b));
+    m.appendChild(b);
+  };
+  item('Rename', () => {
+    const inp = document.createElement('input');
+    inp.maxLength = 40;
+    inp.value = name;
+    m.replaceChildren(inp);
+    inp.focus(); inp.select();
+    inp.addEventListener('keydown', (k) => {
+      if (k.key === 'Enter') {
+        const v = inp.value.trim();
+        if (v && v !== name) invoke('cmd_rename_space', { index: i, name: v });
+        closeCtx();
+      } else if (k.key === 'Escape') closeCtx();
+    });
+  });
+  item('New space', () => { closeCtx(); invoke('cmd_add_space', { name: 'Space ' + ((ST ? ST.spaces.length : 0) + 1) }); });
+  if (ST && ST.spaces.length > 1) {
+    item('Delete', (b) => {
+      if (!b.classList.contains('confirm')) { b.classList.add('confirm'); b.textContent = 'Delete? Click again'; return; }
+      closeCtx();
+      invoke('cmd_delete_space', { index: i });
+    });
+  }
+  document.body.appendChild(m);
+  const r = anchor.getBoundingClientRect();
+  m.style.left = Math.max(8, Math.min(innerWidth - m.offsetWidth - 8, r.left)) + 'px';
+  m.style.top = Math.max(8, r.top - m.offsetHeight - 8) + 'px';
+}
+addEventListener('click', closeCtx);
+addEventListener('blur', closeCtx);
 function drawWs() {
   const w = $('wsl');
   w.replaceChildren();
@@ -254,6 +301,7 @@ function drawWs() {
     b.className = 'sp' + (i === ST.current ? ' on' : '');
     b.textContent = s.name;
     b.addEventListener('click', () => invoke('cmd_switch_space', { index: i }));
+    b.addEventListener('contextmenu', (e) => { e.preventDefault(); ctxMenu(b, i, s.name); });
     w.appendChild(b);
   });
 }
