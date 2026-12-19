@@ -54,6 +54,15 @@ fn main() {
             browser::cmd_win_close,
             browser::cmd_win_is_max,
             browser::cmd_win_resize,
+            browser::cmd_open_menu,
+            browser::cmd_close_overlay,
+            browser::cmd_open_settings,
+            browser::cmd_menu_action,
+            browser::cmd_zoom,
+            browser::cmd_set_layout,
+            browser::cmd_focus,
+            browser::home_history,
+            browser::cmd_home_patch,
         ])
         .on_window_event(|window, event| {
             if window.label() == "main" {
