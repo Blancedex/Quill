@@ -24,10 +24,10 @@ const PALETTE_BG: Color = Color(28, 28, 30, 255);
 const MENU_PANEL_W: f64 = 260.0;
 /// The menu and Settings are separate transparent windows (a child webview cannot have round
 /// corners over a page). This margin around the drawn panel leaves room for its shadow.
-const MENU_PAD: f64 = 12.0;
+const MENU_PAD: f64 = 24.0;
 const MENU_W: f64 = MENU_PANEL_W + 2.0 * MENU_PAD;
 const MENU_H: f64 = 352.0 + 2.0 * MENU_PAD;
-const SETTINGS_PAD: f64 = 16.0;
+const SETTINGS_PAD: f64 = 32.0;
 
 // ---------- helpers ----------
 
@@ -1199,25 +1199,100 @@ pub async fn cmd_win_resize(app: AppHandle, dir: String) {
 
 static MENU_CLOSED: OnceLock<Mutex<Option<Instant>>> = OnceLock::new();
 
+/// The menu and Settings windows are created once, hidden, shortly after start-up (creating a
+/// WebView2 window takes over a second, which was the delay after clicking the menu button) and
+/// are then only shown and hidden.
+fn menu_pos(app: &AppHandle) -> Option<(f64, f64)> {
+    let (win, w, _) = win_size(app)?;
+    let top = strip_h(app);
+    let (ox, oy) = origin(&win);
+    Some((ox + w - MENU_PANEL_W - 10.0 - MENU_PAD, oy + top + 4.0 - MENU_PAD))
+}
+
+fn settings_geom(app: &AppHandle) -> Option<(f64, f64, f64, f64)> {
+    let (win, w, h) = win_size(app)?;
+    let (sw, sh) = settings_size(w, h);
+    let (ox, oy) = origin(&win);
+    Some((
+        ox + (w - sw) / 2.0 - SETTINGS_PAD,
+        oy + (h - sh) / 2.0 - SETTINGS_PAD,
+        sw + 2.0 * SETTINGS_PAD,
+        sh + 2.0 * SETTINGS_PAD,
+    ))
+}
+
+fn build_menu(app: &AppHandle, show: bool) {
+    if app.get_webview_window("menu").is_some() {
+        return;
+    }
+    let (x, y) = menu_pos(app).unwrap_or((100.0, 100.0));
+    let _ = WebviewWindowBuilder::new(app, "menu", WebviewUrl::App("menu.html".into()))
+        .title("Quill menu")
+        .inner_size(MENU_W, MENU_H)
+        .position(x, y)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .resizable(false)
+        .skip_taskbar(true)
+        .always_on_top(true)
+        .visible(show)
+        .focused(show)
+        .build();
+}
+
+fn build_settings(app: &AppHandle, show: bool) {
+    if app.get_webview_window("settings").is_some() {
+        return;
+    }
+    let (x, y, w, h) = settings_geom(app).unwrap_or((100.0, 100.0, 960.0, 700.0));
+    let _ = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))
+        .title("Quill settings")
+        .inner_size(w, h)
+        .position(x, y)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .resizable(false)
+        .skip_taskbar(true)
+        .visible(show)
+        .focused(show)
+        .build();
+}
+
+/// Called once after boot: creates both popups hidden so opening them is instant.
+pub fn prewarm(app: &AppHandle) {
+    std::thread::sleep(Duration::from_millis(1500));
+    let a = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        build_menu(&a, false);
+        build_settings(&a, false);
+    });
+}
+
 fn close_overlay(app: &AppHandle, label: &str) {
     if let Some(v) = app.get_webview_window(label) {
-        let _ = v.close();
-        if label == "menu" {
-            let t = MENU_CLOSED.get_or_init(|| Mutex::new(None));
-            *t.lock().unwrap() = Some(Instant::now());
+        if v.is_visible().unwrap_or(false) {
+            let _ = v.hide();
+            if label == "menu" {
+                let t = MENU_CLOSED.get_or_init(|| Mutex::new(None));
+                *t.lock().unwrap() = Some(Instant::now());
+            }
+            if let Some(wv) = active_webview(app) {
+                let _ = wv.set_focus();
+            }
         }
-    }
-    if let Some(wv) = active_webview(app) {
-        let _ = wv.set_focus();
     }
 }
 
 /// The three-line menu. Clicking its button while it is open closes it again: the menu
 /// closes itself when it loses focus, so a close in the last moments counts as "was open".
 pub fn open_menu(app: &AppHandle) {
-    if app.get_webview_window("menu").is_some() {
-        close_overlay(app, "menu");
-        return;
+    if let Some(m) = app.get_webview_window("menu") {
+        if m.is_visible().unwrap_or(false) {
+            close_overlay(app, "menu");
+            return;
+        }
     }
     let recently = MENU_CLOSED
         .get_or_init(|| Mutex::new(None))
@@ -1228,21 +1303,14 @@ pub fn open_menu(app: &AppHandle) {
     if recently {
         return;
     }
-    if let Some((win, w, _)) = win_size(app) {
-        let top = strip_h(app);
-        let (ox, oy) = origin(&win);
-        let _ = WebviewWindowBuilder::new(app, "menu", WebviewUrl::App("menu.html".into()))
-            .title("Quill menu")
-            .inner_size(MENU_W, MENU_H)
-            .position(ox + w - MENU_PANEL_W - 10.0 - MENU_PAD, oy + top + 4.0 - MENU_PAD)
-            .decorations(false)
-            .transparent(true)
-            .shadow(false)
-            .resizable(false)
-            .skip_taskbar(true)
-            .always_on_top(true)
-            .focused(true)
-            .build();
+    if let Some(m) = app.get_webview_window("menu") {
+        if let Some((x, y)) = menu_pos(app) {
+            let _ = m.set_position(LogicalPosition::new(x, y));
+        }
+        let _ = m.show();
+        let _ = m.set_focus();
+    } else {
+        build_menu(app, true);
     }
 }
 
@@ -1256,23 +1324,14 @@ fn origin(win: &Window) -> (f64, f64) {
 
 pub fn open_settings(app: &AppHandle) {
     if let Some(s) = app.get_webview_window("settings") {
+        if let Some((x, y, w, h)) = settings_geom(app) {
+            let _ = s.set_size(LogicalSize::new(w, h));
+            let _ = s.set_position(LogicalPosition::new(x, y));
+        }
+        let _ = s.show();
         let _ = s.set_focus();
-        return;
-    }
-    if let Some((win, w, h)) = win_size(app) {
-        let (sw, sh) = settings_size(w, h);
-        let (ox, oy) = origin(&win);
-        let _ = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))
-            .title("Quill settings")
-            .inner_size(sw + 2.0 * SETTINGS_PAD, sh + 2.0 * SETTINGS_PAD)
-            .position(ox + (w - sw) / 2.0 - SETTINGS_PAD, oy + (h - sh) / 2.0 - SETTINGS_PAD)
-            .decorations(false)
-            .transparent(true)
-            .shadow(false)
-            .resizable(false)
-            .skip_taskbar(true)
-            .focused(true)
-            .build();
+    } else {
+        build_settings(app, true);
     }
 }
 
