@@ -14,9 +14,9 @@ button, input { font: inherit; color: inherit; }
 #wp {
   position: fixed; inset: -20%; z-index: 0;
   background:
-    radial-gradient(45% 40% at 68% 28%, #4b453e, transparent 72%),
-    radial-gradient(50% 45% at 24% 76%, #38332e, transparent 72%),
-    radial-gradient(35% 35% at 54% 52%, #2a2623, transparent 75%),
+    radial-gradient(45% 40% at 68% 28%, #4b453e, transparent var(--st, 72%)),
+    radial-gradient(50% 45% at 24% 76%, #38332e, transparent var(--st, 72%)),
+    radial-gradient(35% 35% at 54% 52%, #2a2623, transparent var(--st, 72%)),
     #11100f;
   opacity: var(--wo, 1);
 }
@@ -114,3 +114,13 @@ body.paneled #panel { opacity: 1; pointer-events: auto; transform: none; }
 
 /* ---- focus mode: only the search and the clock ---- */
 body.focus .w, body.focus #rail, body.focus .wm, body.focus #ws, body.focus #panel { opacity: 0; pointer-events: none; }
+
+/* Right-click menu on a workspace in the pill. */
+.ctx { position: fixed; z-index: 60; min-width: 150px; padding: 5px; border-radius: 14px;
+  background: #1f1d1b; border: 1px solid rgba(255,255,255,.1); }
+.ctx button { display: block; width: 100%; text-align: left; background: none; border: 0; color: inherit;
+  padding: 8px 12px; border-radius: 9px; font: inherit; font-size: 13px; cursor: pointer; }
+.ctx button:hover { background: rgba(255,255,255,.09); }
+.ctx button.confirm { background: #5a1d1d; }
+.ctx input { width: 150px; margin: 2px; padding: 7px 10px; border-radius: 9px; border: 1px solid rgba(255,255,255,.14);
+  background: rgba(255,255,255,.06); color: inherit; font: inherit; font-size: 13px; outline: 0; }
