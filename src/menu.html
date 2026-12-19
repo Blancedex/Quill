@@ -1,0 +1,34 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="menu.css">
+</head>
+<body>
+  <div class="menu">
+    <button data-a="new_tab"><span>New tab</span><kbd>Ctrl+T</kbd></button>
+    <hr>
+    <button data-a="history"><span>History</span></button>
+    <button data-a="bookmarks"><span>Bookmarks</span></button>
+    <button data-a="downloads"><span>Downloads</span></button>
+    <button data-a="extensions"><span>Extensions</span></button>
+    <hr>
+    <div class="zoom">
+      <span>Zoom</span>
+      <div class="zc">
+        <button id="zo" title="Zoom out">−</button>
+        <button id="zv" title="Reset zoom">100%</button>
+        <button id="zi" title="Zoom in">+</button>
+      </div>
+    </div>
+    <button data-a="find" disabled><span>Find</span><kbd>Soon</kbd></button>
+    <button data-a="clear_data"><span>Delete browsing data</span></button>
+    <hr>
+    <button data-a="settings"><span>Settings</span>
+      <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4"/></svg>
+    </button>
+  </div>
+  <script src="menu.js"></script>
+</body>
+</html>
