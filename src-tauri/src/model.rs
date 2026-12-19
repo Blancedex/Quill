@@ -15,6 +15,8 @@ pub const EDGE_W: f64 = 8.0;
 pub const STRIP_H: f64 = 40.0;
 /// Thickness of the invisible resize edges on the left, right and bottom of the window.
 pub const RESIZE_W: f64 = 4.0;
+/// Height of the tab row above the strip in the horizontal layout.
+pub const TABS_H: f64 = 36.0;
 /// A tab with this URL shows Quill's own Home page (a local webview, not a website).
 pub const HOME_URL: &str = "quill://home";
 const HISTORY_CAP: usize = 3000;
@@ -61,6 +63,8 @@ pub struct HomeSettings {
     pub pan_x: f64,
     pub pan_y: f64,
     pub clock_24h: bool,
+    /// Widget positions, styles and quick tasks. Owned by the Home page, stored as-is.
+    pub widgets: serde_json::Value,
 }
 
 impl Default for HomeSettings {
@@ -73,6 +77,7 @@ impl Default for HomeSettings {
             pan_x: 0.0,
             pan_y: 0.0,
             clock_24h: true,
+            widgets: serde_json::Value::Null,
         }
     }
 }
@@ -90,10 +95,17 @@ pub struct Data {
     pub sleep_minutes: u64,
     #[serde(default)]
     pub home: HomeSettings,
+    /// "vertical" (sidebar) or "horizontal" (tab row on top).
+    #[serde(default = "default_layout")]
+    pub layout: String,
 }
 
 fn default_sleep() -> u64 {
     10
+}
+
+fn default_layout() -> String {
+    "vertical".into()
 }
 
 impl Default for Data {
@@ -118,6 +130,7 @@ impl Default for Data {
             pinned: true,
             sleep_minutes: default_sleep(),
             home: HomeSettings::default(),
+            layout: default_layout(),
         }
     }
 }
@@ -134,6 +147,8 @@ pub struct Model {
     pub last_active: HashMap<u64, Instant>,
     /// (mode, prefill) for the command bar that is open or about to open
     pub palette: Option<(String, String)>,
+    /// Focus mode on Home: hides the strip and sidebar (only counts while Home is showing).
+    pub focus: bool,
 }
 
 pub struct AppState(pub Mutex<Model>);
@@ -167,6 +182,9 @@ pub struct Snapshot {
     pub pinned: bool,
     pub sleep_minutes: u64,
     pub bookmarked: bool,
+    pub layout: String,
+    pub focus: bool,
+    pub zoom: f64,
 }
 
 #[derive(Serialize)]
@@ -215,6 +233,7 @@ impl Model {
             awake: HashSet::new(),
             last_active: HashMap::new(),
             palette: None,
+            focus: false,
         }
     }
 
@@ -261,6 +280,28 @@ impl Model {
         let sp = self.space();
         let id = sp.active?;
         sp.tabs.iter().find(|t| t.id == id).map(|t| (t.clone(), sp.id.clone()))
+    }
+
+    pub fn active_is_home(&self) -> bool {
+        self.active_tab_with_space().map(|(t, _)| t.url == HOME_URL).unwrap_or(false)
+    }
+
+    /// Merge fields into the Home settings (used by the Home page and the Settings overlay).
+    pub fn patch_home(&mut self, patch: serde_json::Value) {
+        if let Ok(mut cur) = serde_json::to_value(&self.data.home) {
+            if let (Some(c), Some(p)) = (cur.as_object_mut(), patch.as_object()) {
+                for (k, v) in p {
+                    c.insert(k.clone(), v.clone());
+                }
+            }
+            if let Ok(h) = serde_json::from_value(cur) {
+                self.data.home = h;
+            }
+        }
+    }
+
+    pub fn recent_history(&self, n: usize) -> Vec<HistoryItem> {
+        self.history.iter().rev().take(n).cloned().collect()
     }
 
     pub fn find_tab_mut(&mut self, id: u64) -> Option<&mut Tab> {
@@ -339,6 +380,9 @@ impl Model {
             bookmarked: active_url
                 .map(|u| self.data.bookmarks.iter().any(|b| b.url == u))
                 .unwrap_or(false),
+            layout: self.data.layout.clone(),
+            focus: self.focus && self.active_is_home(),
+            zoom: self.zoom,
         }
     }
 
