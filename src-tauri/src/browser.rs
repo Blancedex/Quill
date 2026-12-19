@@ -48,12 +48,7 @@ pub fn push_state(app: &AppHandle) {
 
 /// Run a script in the active tab's webview, but only if that tab is the Home page.
 fn home_eval(app: &AppHandle, js: String) {
-    let id = with(app, |m| {
-        m.active_tab_with_space()
-            .filter(|(t, _)| t.url == HOME_URL)
-            .map(|(t, _)| t.id)
-    });
-    if let Some(wv) = id.and_then(|i| app.get_webview(&tab_label(i))) {
+    if let Some(wv) = app.get_webview(HOME_LABEL) {
         let _ = wv.eval(&js);
     }
 }
@@ -116,6 +111,47 @@ fn tab_label(id: u64) -> String {
     format!("tab-{id}")
 }
 
+/// Home is ONE persistent local webview shared by every Home tab. It is created once and
+/// only shown or hidden, never rebuilt: rebuilding a webview is what caused the flashes.
+const HOME_LABEL: &str = "home";
+
+fn label_of(tab: &Tab) -> String {
+    if tab.url == HOME_URL { HOME_LABEL.to_string() } else { tab_label(tab.id) }
+}
+
+/// Last bounds given to a stable webview; unchanged bounds are not sent again.
+fn placed() -> &'static Mutex<std::collections::HashMap<String, [f64; 4]>> {
+    static P: OnceLock<Mutex<std::collections::HashMap<String, [f64; 4]>>> = OnceLock::new();
+    P.get_or_init(|| Mutex::new(std::collections::HashMap::new()))
+}
+
+/// Page webviews start hidden and are shown once the page has really started to paint
+/// (title set, load finished, or after 2 s). A brand-new WebView2 is white for a moment.
+fn unrevealed() -> &'static Mutex<std::collections::HashSet<String>> {
+    static U: OnceLock<Mutex<std::collections::HashSet<String>>> = OnceLock::new();
+    U.get_or_init(|| Mutex::new(std::collections::HashSet::new()))
+}
+
+fn reveal(app: &AppHandle, id: u64) {
+    if unrevealed().lock().unwrap().remove(&tab_label(id)) {
+        layout(app);
+    }
+}
+
+fn forget(label: &str) {
+    placed().lock().unwrap().remove(label);
+}
+
+fn put(wv: &Webview, x: f64, y: f64, w: f64, h: f64) {
+    let r = [x, y, w, h];
+    let mut p = placed().lock().unwrap();
+    if p.get(wv.label()) == Some(&r) {
+        return;
+    }
+    p.insert(wv.label().to_string(), r);
+    let _ = wv.set_bounds(rect(x, y, w, h));
+}
+
 // ---------- layout ----------
 
 /// Put every webview where it belongs. Only the active tab is shown.
@@ -123,12 +159,12 @@ pub fn layout(app: &AppHandle) {
     let Some((win, w, h)) = win_size(app) else { return };
     let side = side_width(app);
     let top = strip_h(app);
-    let active = with(app, |m| m.active_tab_id()).map(tab_label);
+    let active = with(app, |m| m.active_tab_with_space()).map(|(t, _)| label_of(&t));
     // Below the top strip, and short of the bottom/right resize edges.
     let body_h = (h - top - RESIZE_W).max(1.0);
     if let Some(st) = app.get_webview("strip") {
         if top > 0.0 {
-            let _ = st.set_bounds(rect(0.0, 0.0, w, top));
+            put(&st, 0.0, 0.0, w, top);
             let _ = st.show();
         } else {
             let _ = st.hide();
@@ -136,7 +172,7 @@ pub fn layout(app: &AppHandle) {
     }
     if let Some(sb) = app.get_webview("sidebar") {
         if side > 0.0 {
-            let _ = sb.set_bounds(rect(0.0, top, side, body_h));
+            put(&sb, 0.0, top, side, body_h);
             let _ = sb.show();
         } else {
             let _ = sb.hide();
@@ -146,21 +182,29 @@ pub fn layout(app: &AppHandle) {
         let _ = pk.set_bounds(rect(0.0, top, SIDEBAR_W, body_h));
     }
     if let Some(e) = app.get_webview("edge-l") {
-        let _ = e.set_bounds(rect(0.0, top, RESIZE_W, body_h));
+        put(&e, 0.0, top, RESIZE_W, body_h);
     }
     if let Some(e) = app.get_webview("edge-r") {
-        let _ = e.set_bounds(rect(w - RESIZE_W, top, RESIZE_W, body_h));
+        put(&e, w - RESIZE_W, top, RESIZE_W, body_h);
     }
     if let Some(e) = app.get_webview("edge-b") {
-        let _ = e.set_bounds(rect(0.0, h - RESIZE_W, w, RESIZE_W));
+        put(&e, 0.0, h - RESIZE_W, w, RESIZE_W);
     }
+    // While the new page is still hidden (not painted yet) the old one stays on screen.
+    let hold = active
+        .as_ref()
+        .map(|a| unrevealed().lock().unwrap().contains(a))
+        .unwrap_or(false);
     for wv in win.webviews() {
         let label = wv.label().to_string();
-        if label.starts_with("tab-") {
+        if label.starts_with("tab-") || label == HOME_LABEL {
             if Some(&label) == active.as_ref() {
-                let _ = wv.set_bounds(rect(side, top, w - side - RESIZE_W, body_h));
+                if hold {
+                    continue;
+                }
+                put(&wv, side, top, w - side - RESIZE_W, body_h);
                 let _ = wv.show();
-            } else {
+            } else if !hold {
                 let _ = wv.hide();
             }
         }
@@ -183,7 +227,7 @@ pub fn layout(app: &AppHandle) {
 pub fn sync(app: &AppHandle) {
     let active = with(app, |m| m.active_tab_with_space());
     if let Some((tab, space_id)) = &active {
-        if app.get_webview(&tab_label(tab.id)).is_none() {
+        if app.get_webview(&label_of(tab)).is_none() {
             if let Err(e) = create_tab_webview(app, tab, space_id) {
                 eprintln!("quill: could not create tab webview: {e}");
             }
@@ -191,9 +235,10 @@ pub fn sync(app: &AppHandle) {
     }
     layout(app);
     if let Some((tab, _)) = active {
-        if let Some(wv) = app.get_webview(&tab_label(tab.id)) {
+        if let Some(wv) = app.get_webview(&label_of(&tab)) {
             with(app, |m| {
                 m.awake.insert(tab.id);
+                m.slept.remove(&tab.id);
                 m.last_active.insert(tab.id, Instant::now());
             });
             let z = with(app, |m| m.zoom);
@@ -238,7 +283,7 @@ fn create_tab_webview(app: &AppHandle, tab: &Tab, space_id: &str) -> tauri::Resu
 
     // Home is one of Quill's own pages: a local webview with IPC, no page scripts, no profile.
     if tab.url == HOME_URL {
-        let builder = WebviewBuilder::new(tab_label(tab.id), WebviewUrl::App("home.html".into()))
+        let builder = WebviewBuilder::new(HOME_LABEL, WebviewUrl::App("home.html".into()))
             .background_color(PAGE_BG);
         return window.add_child(
         builder,
@@ -254,6 +299,7 @@ fn create_tab_webview(app: &AppHandle, tab: &Tab, space_id: &str) -> tauri::Resu
     let id = tab.id;
     let (a_load, a_title, a_new, a_dl) = (app.clone(), app.clone(), app.clone(), app.clone());
 
+    forget(&tab_label(id));
     let builder = WebviewBuilder::new(tab_label(id), WebviewUrl::External(url))
         .background_color(PAGE_BG)
         .initialization_script(INIT_JS)
@@ -284,11 +330,19 @@ fn create_tab_webview(app: &AppHandle, tab: &Tab, space_id: &str) -> tauri::Resu
         uuid::Uuid::parse_str(space_id).map(|u| *u.as_bytes()).unwrap_or([0u8; 16]),
     );
 
-    window.add_child(
+    let wv = window.add_child(
         builder,
         LogicalPosition::new(side, top),
         LogicalSize::new((w - side - RESIZE_W).max(1.0), (h - top - RESIZE_W).max(1.0)),
-    )
+    )?;
+    let _ = wv.hide();
+    unrevealed().lock().unwrap().insert(tab_label(id));
+    let a_t = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(2000));
+        reveal(&a_t, id);
+    });
+    Ok(wv)
 }
 
 fn on_load(app: &AppHandle, id: u64, url: String, finished: bool) {
@@ -311,10 +365,14 @@ fn on_load(app: &AppHandle, id: u64, url: String, finished: bool) {
             m.save();
         }
     });
+    if finished {
+        reveal(app, id);
+    }
     push_state(app);
 }
 
 fn on_title(app: &AppHandle, id: u64, title: String) {
+    reveal(app, id);
     with(app, |m| {
         let mut url = None;
         if let Some(t) = m.find_tab_mut(id) {
@@ -449,14 +507,12 @@ fn leave_home(app: &AppHandle, old: u64, url: String) {
     // Create and show the new page first, then drop the old Home webview, so there is
     // never a moment with nothing on screen.
     sync(app);
-    if let Some(wv) = app.get_webview(&tab_label(old)) {
-        let _ = wv.hide();
-        let _ = wv.close();
-    }
+    // Home is persistent: layout() hides it once the new page is on screen.
+    let _ = old;
 }
 
 fn active_webview(app: &AppHandle) -> Option<Webview> {
-    with(app, |m| m.active_tab_id()).and_then(|id| app.get_webview(&tab_label(id)))
+    with(app, |m| m.active_tab_with_space()).and_then(|(t, _)| app.get_webview(&label_of(&t)))
 }
 
 pub fn go_back(app: &AppHandle) {
@@ -554,7 +610,9 @@ pub fn sleep_idle(app: &AppHandle) {
         }
         with(app, |m| {
             m.awake.remove(&id);
+            m.slept.insert(id);
         });
+        forget(&tab_label(id));
         slept = true;
     }
     if slept {
