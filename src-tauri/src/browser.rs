@@ -804,6 +804,7 @@ pub fn delete_space(app: &AppHandle, i: usize) {
 
 /// Delete the WebView2 profile folder of a deleted space. WebView2 releases the files a
 /// little after the last webview closes, so the removal is retried a few times.
+/// `remove_profile` is async in Tauri 2.13, so it is run to completion on this thread.
 fn remove_space_profile(app: &AppHandle, space_id: &str) {
     let pid: [u8; 16] = uuid::Uuid::parse_str(space_id).map(|u| *u.as_bytes()).unwrap_or([0u8; 16]);
     if pid == [0u8; 16] {
@@ -813,7 +814,7 @@ fn remove_space_profile(app: &AppHandle, space_id: &str) {
     std::thread::spawn(move || {
         for _ in 0..5 {
             std::thread::sleep(Duration::from_millis(1500));
-            if a.remove_profile(pid).is_ok() {
+            if tauri::async_runtime::block_on(a.remove_profile(pid)).is_ok() {
                 return;
             }
         }
