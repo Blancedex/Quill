@@ -22,13 +22,15 @@ body.peek .panel { box-shadow: 4px 0 24px rgba(0, 0, 0, .25); }
 .icon { width: 30px; height: 30px; border-radius: 7px; color: var(--fg); opacity: .65; font-size: 20px; line-height: 1; }
 .icon:hover { background: var(--hover); opacity: 1; }
 .icon.on { color: var(--accent); opacity: 1; }
-.row { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-radius: 8px; flex: none; }
+.row { position: relative; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-radius: 8px; flex: none; }
 .row:hover { background: var(--hover); }
 .row.active { background: var(--active); }
 .row .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.row .x { display: none; width: 20px; height: 20px; border-radius: 5px; color: var(--dim); }
+/* The close button floats over the end of the row, so showing it never reflows the title. */
+.row .x { display: none; position: absolute; right: 6px; top: 6px; width: 20px; height: 20px; border-radius: 5px; color: var(--dim); background: var(--hover); }
+.row.active .x { background: var(--active); }
 .row:hover .x { display: block; }
-.row .x:hover { background: var(--line); color: var(--fg); }
+.row .x:hover, .row.active .x:hover { background: var(--line); color: var(--fg); }
 .fav { width: 16px; height: 16px; flex: none; border-radius: 4px; display: grid; place-items: center;
   font-size: 10px; font-weight: 600; color: var(--bg); background: var(--dim); overflow: hidden; }
 .fav img { width: 16px; height: 16px; }
