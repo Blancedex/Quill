@@ -85,6 +85,7 @@ fn main() {
                 .title("Quill")
                 .decorations(false)
                 .theme(Some(Theme::Dark))
+                .background_color(Color(13, 12, 11, 255))
                 .inner_size(1280.0, 820.0)
                 .min_inner_size(720.0, 480.0)
                 .build()?;
