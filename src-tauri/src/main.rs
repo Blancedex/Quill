@@ -122,7 +122,10 @@ fn main() {
             keys::set_active(app.handle(), true);
 
             let handle = app.handle().clone();
-            browser::bg(&handle, |a| browser::boot(&a));
+            browser::bg(&handle, |a| {
+                browser::boot(&a);
+                browser::prewarm(&a);
+            });
             browser::start_sleeper(&handle);
             Ok(())
         })
