@@ -34,7 +34,7 @@ function applySettings() {
 function savePan() {
   H.settings.pan_x = Math.round(pan.x);
   H.settings.pan_y = Math.round(pan.y);
-  invoke('cmd_set_home', { settings: H.settings });
+  invoke('cmd_home_patch', { patch: { pan_x: H.settings.pan_x, pan_y: H.settings.pan_y } });
 }
 function glide() {
   pan.raf = 0;
@@ -48,7 +48,7 @@ function glide() {
 }
 
 document.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || e.target.closest('.center, #rail')) return;
+  if (e.button !== 0 || e.target.closest('.center, #rail, .w, #panel, #ws')) return;
   pan.down = true; pan.moved = false;
   pan.vx = pan.vy = 0;
   pan.lx = e.clientX; pan.ly = e.clientY;
@@ -147,17 +147,129 @@ $('f').addEventListener('submit', (e) => {
 addEventListener('blur', () => { items = []; sel = -1; drawAc(); });
 addEventListener('focus', () => q.focus());
 
-// ---------- rail: the pages behind these icons arrive in a later release ----------
-let toastTimer = 0;
-document.querySelectorAll('#rail button').forEach((b) => {
-  b.addEventListener('click', () => {
-    const t = $('toast');
-    t.textContent = b.dataset.name + ' arrives in the next update';
-    t.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('show'), 1500);
+// ---------- side panel (History, Bookmarks, Downloads, Extensions) ----------
+let panelName = '';
+let ST = null; // latest state snapshot pushed from Rust
+function row(title, url) {
+  const d = document.createElement('div');
+  d.className = 'prow';
+  const t = document.createElement('span');
+  t.textContent = title || url;
+  d.appendChild(t);
+  d.addEventListener('click', () => invoke('home_open', { url, tabId: null }));
+  return d;
+}
+function note(text) {
+  const d = document.createElement('div');
+  d.className = 'pnote';
+  d.textContent = text;
+  return d;
+}
+async function drawPanel() {
+  const p = $('panel');
+  document.body.classList.toggle('paneled', !!panelName);
+  if (!panelName) return;
+  $('ptitle').textContent = panelName[0].toUpperCase() + panelName.slice(1);
+  const list = $('plist');
+  list.replaceChildren();
+  if (panelName === 'history') {
+    let h = [];
+    try { h = await invoke('home_history'); } catch (_) {}
+    if (!h.length) list.appendChild(note('No history yet'));
+    h.forEach((i) => list.appendChild(row(i.title, i.url)));
+  } else if (panelName === 'bookmarks') {
+    const b = (ST && ST.bookmarks) || [];
+    if (!b.length) list.appendChild(note('No bookmarks yet'));
+    b.forEach((i) => list.appendChild(row(i.title, i.url)));
+  } else if (panelName === 'downloads') {
+    list.appendChild(note('No downloads yet'));
+  } else {
+    list.appendChild(note('Extensions are not available yet'));
+  }
+}
+function openPanel(name) {
+  panelName = panelName === name ? '' : name;
+  drawPanel();
+}
+$('pclose').addEventListener('click', () => { panelName = ''; drawPanel(); });
+document.querySelectorAll('#rail button[data-panel]').forEach((b) =>
+  b.addEventListener('click', () => openPanel(b.dataset.panel)));
+$('rset').addEventListener('click', () => invoke('cmd_open_settings'));
+
+// ---------- widgets: quick tasks and a focus timer ----------
+let tasks = [];
+function saveTasks() { invoke('cmd_home_patch', { patch: { widgets: { tasks } } }); }
+function drawTasks() {
+  const l = $('tlist');
+  l.replaceChildren();
+  tasks.forEach((t, i) => {
+    const d = document.createElement('label');
+    d.className = 'task' + (t.done ? ' done' : '');
+    const c = document.createElement('input');
+    c.type = 'checkbox'; c.checked = !!t.done;
+    c.addEventListener('change', () => { t.done = c.checked; saveTasks(); drawTasks(); });
+    const s = document.createElement('span');
+    s.textContent = t.text;
+    const x = document.createElement('button');
+    x.textContent = '×'; x.title = 'Remove';
+    x.addEventListener('click', (e) => { e.preventDefault(); tasks.splice(i, 1); saveTasks(); drawTasks(); });
+    d.append(c, s, x);
+    l.appendChild(d);
   });
+}
+$('tadd').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const v = $('tin').value.trim();
+  if (!v) return;
+  tasks.push({ text: v.slice(0, 120), done: false });
+  $('tin').value = '';
+  saveTasks(); drawTasks();
 });
+let fmin = 25, fleft = 25 * 60, ftimer = 0;
+function drawTimer() {
+  const m = Math.floor(fleft / 60), s = fleft % 60;
+  $('fdisp').textContent = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  $('fgo').textContent = ftimer ? 'Pause' : 'Start';
+}
+$('fgo').addEventListener('click', () => {
+  if (ftimer) { clearInterval(ftimer); ftimer = 0; }
+  else ftimer = setInterval(() => {
+    fleft = Math.max(0, fleft - 1);
+    if (!fleft) { clearInterval(ftimer); ftimer = 0; }
+    drawTimer();
+  }, 1000);
+  drawTimer();
+});
+$('freset').addEventListener('click', () => { clearInterval(ftimer); ftimer = 0; fleft = fmin * 60; drawTimer(); });
+
+// ---------- workspace pill and focus mode ----------
+function drawWs() {
+  const w = $('wsl');
+  w.replaceChildren();
+  if (!ST) return;
+  ST.spaces.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.className = 'sp' + (i === ST.current ? ' on' : '');
+    b.textContent = s.name;
+    b.addEventListener('click', () => invoke('cmd_switch_space', { index: i }));
+    w.appendChild(b);
+  });
+}
+$('wsadd').addEventListener('click', () => invoke('cmd_add_space', { name: 'Space ' + ((ST ? ST.spaces.length : 0) + 1) }));
+$('wsfocus').addEventListener('click', () => invoke('cmd_focus', { on: true }));
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && document.body.classList.contains('focus')) invoke('cmd_focus', { on: false });
+});
+
+// Rust pushes state straight into this page (it has no event access).
+window.__qState = (s) => {
+  ST = s;
+  document.body.classList.toggle('focus', !!s.focus);
+  drawWs();
+  if (panelName === 'bookmarks') drawPanel();
+};
+window.__qHome = (s) => { H.settings = Object.assign(H.settings, s); applySettings(); tick(); };
+window.__qPanel = (name) => { panelName = name; drawPanel(); };
 
 // ---------- start ----------
 (async () => {
@@ -166,6 +278,10 @@ document.querySelectorAll('#rail button').forEach((b) => {
   const c = clampPan(H.settings.pan_x || 0, H.settings.pan_y || 0);
   pan.x = c.x; pan.y = c.y;
   paint();
+  const w = H.settings.widgets;
+  if (w && Array.isArray(w.tasks)) tasks = w.tasks.filter((t) => t && typeof t.text === 'string');
+  drawTasks(); drawTimer();
+  try { ST = await invoke('get_state'); window.__qState(ST); } catch (_) {}
   tick();
   q.focus();
 })();
