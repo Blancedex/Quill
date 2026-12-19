@@ -113,3 +113,42 @@ invoke('home_init').then((h) => {
   const s = h.settings;
   $('blur').value = s.blur; $('exposure').value = s.exposure; $('opacity').value = s.opacity;
 }).catch(() => {});
+
+// Replace native selects with a styled dropdown. The hidden <select> stays the source of truth,
+// so the existing code that reads and sets its value keeps working.
+function enhance(sel) {
+  const box = document.createElement('div');
+  box.className = 'dd';
+  const btn = document.createElement('button');
+  const label = document.createElement('span');
+  btn.append(label);
+  btn.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4"/></svg>');
+  const menu = document.createElement('div');
+  menu.className = 'menu';
+  menu.hidden = true;
+  sel.parentNode.insertBefore(box, sel);
+  box.append(btn, menu, sel);
+  sel.style.display = 'none';
+  const draw = () => {
+    const cur = sel.options[sel.selectedIndex];
+    label.textContent = cur ? cur.textContent : '';
+    menu.replaceChildren(...[...sel.options].map((o) => {
+      const b = document.createElement('button');
+      b.className = 'opt' + (o.value === sel.value ? ' on' : '');
+      b.textContent = o.textContent;
+      b.addEventListener('click', () => {
+        sel.value = o.value;
+        sel.dispatchEvent(new Event('change'));
+        menu.hidden = true;
+        draw();
+      });
+      return b;
+    }));
+  };
+  btn.addEventListener('click', (e) => { e.stopPropagation(); draw(); menu.hidden = !menu.hidden; });
+  addEventListener('click', () => { menu.hidden = true; });
+  // The value is set from code after the state arrives; keep the label in step with it.
+  setInterval(() => { if (menu.hidden) draw(); }, 500);
+  draw();
+}
+document.querySelectorAll('select').forEach(enhance);
