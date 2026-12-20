@@ -54,7 +54,7 @@ function glide() {
 }
 
 document.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || e.target.closest('.center, #rail, .w, #panel, #ws')) return;
+  if (e.button !== 0 || e.target.closest('.center, #rail, .w, #panel, #ws, #ebar')) return;
   pan.down = true; pan.moved = false;
   pan.vx = pan.vy = 0;
   pan.lx = e.clientX; pan.ly = e.clientY;
@@ -84,12 +84,16 @@ function tick() {
   $('time').textContent = d.toLocaleTimeString([], {
     hour: '2-digit', minute: '2-digit', hour12: !H.settings.clock_24h,
   });
-  const parts = [d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })];
-  if (H.sleeping > 0) {
-    parts.push(`${H.sleeping} ${H.sleeping === 1 ? 'tab' : 'tabs'} sleeping`, `~${H.freed_mb} MB freed`);
-  }
-  $('meta').textContent = parts.join(' \u00b7 ');
+  const n = H.sleeping || 0;
+  $('meta').textContent = [
+    d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }),
+    `${n} ${n === 1 ? 'tab' : 'tabs'} sleeping`,
+    `~${H.freed_mb || 0} MB freed`,
+  ].join(' \u00b7 ');
+  drawMem();
 }
+const ENGINES = { duckduckgo: 'DDG', google: 'Google', brave: 'Brave', kagi: 'Kagi' };
+function drawEngine(id) { $('eng').textContent = ENGINES[id] || 'Web'; }
 tick(); // clock shows at once
 setInterval(() => { if (!document.hidden) tick(); }, 5000);
 
@@ -99,10 +103,21 @@ async function refresh() {
     H.sleeping = n.sleeping;
     H.freed_mb = n.freed_mb;
     H.settings.clock_24h = n.settings.clock_24h;
+    drawEngine(n.engine);
     tick();
   } catch (_) {}
 }
 setInterval(() => { if (!document.hidden) refresh(); }, 20000);
+
+function ring(el, frac, r) {
+  const c = 2 * Math.PI * r;
+  el.style.strokeDasharray = c.toFixed(1);
+  el.style.strokeDashoffset = (c * (1 - Math.max(0, Math.min(1, frac)))).toFixed(1);
+}
+function drawMem() {
+  $('mmb').textContent = H.freed_mb || 0;
+  ring($('marc'), (H.freed_mb || 0) / 600, 20);
+}
 
 // ---------- search with suggestions from open tabs, bookmarks and history ----------
 let items = [];
@@ -173,15 +188,25 @@ function note(text) {
   return d;
 }
 async function drawPanel() {
-  const p = $('panel');
   document.body.classList.toggle('paneled', !!panelName);
+  document.querySelectorAll('#rail button[data-panel]').forEach((b) => b.classList.toggle('on', b.dataset.panel === panelName));
+  arrange();
   if (!panelName) return;
+  // The little pointer on the panel's edge points at the icon that opened it.
+  const ib = document.querySelector('#rail button[data-panel="' + panelName + '"]');
+  if (ib) {
+    const r = ib.getBoundingClientRect();
+    const top = 64;
+    const h = innerHeight - 64 - 96;
+    $('panel').style.setProperty('--ty', Math.max(28, Math.min(h - 28, r.top + r.height / 2 - top)) + 'px');
+  }
   $('ptitle').textContent = panelName[0].toUpperCase() + panelName.slice(1);
   const list = $('plist');
   list.replaceChildren();
   if (panelName === 'history') {
     let h = [];
     try { h = await invoke('home_history'); } catch (_) {}
+    if (panelName !== 'history') return;
     if (!h.length) list.appendChild(note('No history yet'));
     h.forEach((i) => list.appendChild(row(i.title, i.url)));
   } else if (panelName === 'bookmarks') {
@@ -195,6 +220,7 @@ async function drawPanel() {
   }
 }
 function openPanel(name) {
+  if (editing) setEdit(false);
   panelName = panelName === name ? '' : name;
   drawPanel();
 }
@@ -203,51 +229,236 @@ document.querySelectorAll('#rail button[data-panel]').forEach((b) =>
   b.addEventListener('click', () => openPanel(b.dataset.panel)));
 $('rset').addEventListener('click', () => invoke('cmd_open_settings'));
 
-// ---------- widgets: quick tasks and a focus timer ----------
-let tasks = [];
-function saveTasks() { invoke('cmd_home_patch', { patch: { widgets: { tasks } } }); }
+// While the panel is open the widgets on its side slide out of the way and the search pill
+// moves into the space that is left. Everything returns when it closes.
+function arrange() {
+  const ws = [...document.querySelectorAll('.w')];
+  const center = $('center');
+  if (!panelName) {
+    ws.forEach((w) => { w.style.setProperty('--dx', '0px'); w.style.setProperty('--dy', '0px'); });
+    center.style.setProperty('--cx', '0px');
+    center.style.setProperty('--cy', '0px');
+    center.style.width = '';
+    return;
+  }
+  const edge = innerWidth - 64 - 300 - 16; // right limit for anything beside the panel
+  const rects = ws.map((w) => ({ w, l: w.offsetLeft, t: w.offsetTop, wd: w.offsetWidth, h: w.offsetHeight, dx: 0 }));
+  rects.forEach((r) => {
+    if (r.l + r.wd > edge) r.dx = edge - (r.l + r.wd);
+    r.w.style.setProperty('--dx', r.dx + 'px');
+    r.w.style.setProperty('--dy', '0px');
+  });
+  const cy = innerHeight * 0.58;
+  const band = [cy - 30, cy + 30];
+  let L = 24;
+  let R = edge;
+  rects.forEach((r) => {
+    if (r.t + r.h < band[0] || r.t > band[1]) return;
+    const left = r.l + r.dx;
+    const right = left + r.wd;
+    if (r.l > innerWidth / 2) R = Math.min(R, left - 16);
+    else L = Math.max(L, right + 16);
+  });
+  const width = Math.max(280, Math.min(480, R - L));
+  const mid = L + (R - L) / 2;
+  center.style.width = width + 'px';
+  center.style.setProperty('--cx', (mid - innerWidth / 2) + 'px');
+  center.style.setProperty('--cy', (cy - innerHeight * 0.4) + 'px');
+}
+
+// ---------- widgets ----------
+const DEF = { tasks: { x: 4.6, y: 15.4 }, mem: { x: 73.8, y: 8.4 }, focus: { x: 73.8, y: 36.6 } };
+const NAMES = { tasks: 'Quick tasks', mem: 'Memory', focus: 'Focus timer' };
+let W = { tasks: [], pos: {}, style: {} };
+function saveW() {
+  H.settings.widgets = W;
+  invoke('cmd_home_patch', { patch: { widgets: W } });
+}
+function widgetEl(id) { return document.querySelector('.w[data-w="' + id + '"]'); }
+function applyStyle(el) {
+  const id = el.dataset.w;
+  const s = W.style[id] || {};
+  el.dataset.st = s.mode || 'glass';
+  el.style.setProperty('--fs', s.size || 1);
+  el.style.setProperty('--wo', s.opacity == null ? 1 : s.opacity);
+  el.style.setProperty('--rad', (s.radius == null ? 24 : s.radius) + 'px');
+}
+function place(el) {
+  const p = W.pos[el.dataset.w] || DEF[el.dataset.w];
+  const x = Math.max(8, Math.min(innerWidth - el.offsetWidth - 8, p.x / 100 * innerWidth));
+  const y = Math.max(8, Math.min(innerHeight - el.offsetHeight - 8, p.y / 100 * innerHeight));
+  el.style.left = x + 'px';
+  el.style.top = y + 'px';
+}
+function placeAll() { document.querySelectorAll('.w').forEach(place); arrange(); }
+addEventListener('resize', () => { placeAll(); if (esel) showBar(esel); });
+
+// -- quick tasks
 function drawTasks() {
   const l = $('tlist');
   l.replaceChildren();
-  tasks.forEach((t, i) => {
-    const d = document.createElement('label');
+  W.tasks.forEach((t, i) => {
+    const d = document.createElement('div');
     d.className = 'task' + (t.done ? ' done' : '');
-    const c = document.createElement('input');
-    c.type = 'checkbox'; c.checked = !!t.done;
-    c.addEventListener('change', () => { t.done = c.checked; saveTasks(); drawTasks(); });
+    const c = document.createElement('button');
+    c.className = 'ck';
+    c.setAttribute('aria-label', 'Done');
+    c.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
     const s = document.createElement('span');
     s.textContent = t.text;
     const x = document.createElement('button');
-    x.textContent = '×'; x.title = 'Remove';
-    x.addEventListener('click', (e) => { e.preventDefault(); tasks.splice(i, 1); saveTasks(); drawTasks(); });
+    x.className = 'rm';
+    x.textContent = '\u00d7';
+    x.setAttribute('aria-label', 'Remove');
     d.append(c, s, x);
+    d.addEventListener('click', (e) => {
+      if (e.target === x) { W.tasks.splice(i, 1); } else { t.done = !t.done; }
+      saveW(); drawTasks();
+    });
     l.appendChild(d);
   });
+  const done = W.tasks.filter((t) => t.done).length;
+  $('tcount').textContent = done + ' of ' + W.tasks.length;
+  $('tbar').style.width = (W.tasks.length ? done / W.tasks.length * 100 : 0) + '%';
+  const el = widgetEl('tasks');
+  if (el) place(el);
 }
 $('tadd').addEventListener('submit', (e) => {
   e.preventDefault();
   const v = $('tin').value.trim();
   if (!v) return;
-  tasks.push({ text: v.slice(0, 120), done: false });
+  W.tasks.push({ text: v.slice(0, 120), done: false });
   $('tin').value = '';
-  saveTasks(); drawTasks();
+  saveW(); drawTasks();
 });
-let fmin = 25, fleft = 25 * 60, ftimer = 0;
+
+// -- little segmented control with a sliding white pill
+function segMark(seg, mark, btn) {
+  if (!btn) return;
+  mark.style.width = btn.offsetWidth + 'px';
+  mark.style.transform = 'translateX(' + btn.offsetLeft + 'px)';
+}
+
+// -- focus timer (works from an end time, so it stays right while the page is hidden)
+const MODES = { focus: 25, break: 5 };
+let fmode = 'focus';
+let fleft = MODES.focus * 60;
+let fend = 0;
+let ftimer = 0;
 function drawTimer() {
   const m = Math.floor(fleft / 60), s = fleft % 60;
   $('fdisp').textContent = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
-  $('fgo').textContent = ftimer ? 'Pause' : 'Start';
+  ring($('farc'), fleft / (MODES[fmode] * 60), 36);
+  $('fico').setAttribute('d', ftimer ? 'M8 6h3v12H8zM13 6h3v12h-3z' : 'M9 6l9 6-9 6z');
+  $('fgo').setAttribute('aria-label', ftimer ? 'Pause' : 'Start');
+  document.querySelectorAll('#fseg button').forEach((b) => b.classList.toggle('on', b.dataset.m === fmode));
+  segMark($('fseg'), $('fmark'), document.querySelector('#fseg button.on'));
+}
+function stopTimer() { clearInterval(ftimer); ftimer = 0; }
+function tickTimer() {
+  fleft = Math.max(0, Math.round((fend - Date.now()) / 1000));
+  if (!fleft) { stopTimer(); say(fmode === 'focus' ? 'Focus session done' : 'Break over'); }
+  drawTimer();
 }
 $('fgo').addEventListener('click', () => {
-  if (ftimer) { clearInterval(ftimer); ftimer = 0; }
-  else ftimer = setInterval(() => {
-    fleft = Math.max(0, fleft - 1);
-    if (!fleft) { clearInterval(ftimer); ftimer = 0; }
-    drawTimer();
-  }, 1000);
+  if (ftimer) { stopTimer(); } else {
+    if (!fleft) fleft = MODES[fmode] * 60;
+    fend = Date.now() + fleft * 1000;
+    ftimer = setInterval(tickTimer, 250);
+  }
   drawTimer();
 });
-$('freset').addEventListener('click', () => { clearInterval(ftimer); ftimer = 0; fleft = fmin * 60; drawTimer(); });
+document.querySelectorAll('#fseg button').forEach((b) => b.addEventListener('click', () => {
+  fmode = b.dataset.m; stopTimer(); fleft = MODES[fmode] * 60; drawTimer();
+}));
+let toastT = 0;
+function say(text) {
+  const t = $('toast');
+  t.textContent = text;
+  t.classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+// -- edit mode: drag widgets, pick a look for each
+let editing = false;
+let esel = null;
+function setEdit(on) {
+  editing = on;
+  document.body.classList.toggle('edit', on);
+  $('redit').classList.toggle('on', on);
+  if (on && panelName) { panelName = ''; drawPanel(); }
+  if (!on) { esel = null; $('ebar').classList.remove('on'); document.querySelectorAll('.w.sel').forEach((w) => w.classList.remove('sel')); }
+}
+$('redit').addEventListener('click', () => setEdit(!editing));
+$('edone').addEventListener('click', () => setEdit(false));
+function showBar(el) {
+  const id = el.dataset.w;
+  const s = W.style[id] || {};
+  $('etitle').textContent = NAMES[id];
+  document.querySelectorAll('#estyle button').forEach((b) => b.classList.toggle('on', b.dataset.s === (s.mode || 'glass')));
+  $('esize').value = s.size || 1;
+  $('eop').value = s.opacity == null ? 1 : s.opacity;
+  $('erad').value = s.radius == null ? 24 : s.radius;
+  const bar = $('ebar');
+  bar.classList.add('on');
+  const r = el.getBoundingClientRect();
+  const bh = bar.offsetHeight;
+  let y = r.bottom + 14;
+  if (y + bh > innerHeight - 8) y = Math.max(8, r.top - bh - 14);
+  bar.style.top = y + 'px';
+  bar.style.left = Math.max(8, Math.min(innerWidth - 240, r.left)) + 'px';
+  segMark($('estyle'), $('emark'), document.querySelector('#estyle button.on'));
+}
+function setStyle(patch, save) {
+  if (!esel) return;
+  const id = esel.dataset.w;
+  W.style[id] = Object.assign(W.style[id] || {}, patch);
+  applyStyle(esel);
+  place(esel);
+  if (save) saveW();
+}
+document.querySelectorAll('#estyle button').forEach((b) => b.addEventListener('click', () => {
+  setStyle({ mode: b.dataset.s }, true); showBar(esel);
+}));
+[['esize', 'size'], ['eop', 'opacity'], ['erad', 'radius']].forEach(([id, key]) => {
+  $(id).addEventListener('input', () => setStyle({ [key]: Number($(id).value) }, false));
+  $(id).addEventListener('change', () => { setStyle({}, true); showBar(esel); });
+});
+$('ereset').addEventListener('click', () => {
+  if (!esel) return;
+  const id = esel.dataset.w;
+  delete W.style[id]; delete W.pos[id];
+  applyStyle(esel); place(esel); saveW(); showBar(esel);
+});
+let drag = null;
+document.addEventListener('pointerdown', (e) => {
+  if (!editing) return;
+  const w = e.target.closest('.w');
+  if (!w) {
+    if (!e.target.closest('#ebar, #rail')) {
+      esel = null; $('ebar').classList.remove('on');
+      document.querySelectorAll('.w.sel').forEach((x) => x.classList.remove('sel'));
+    }
+    return;
+  }
+  document.querySelectorAll('.w.sel').forEach((x) => x.classList.remove('sel'));
+  esel = w; w.classList.add('sel');
+  drag = { w, ox: e.clientX - w.offsetLeft, oy: e.clientY - w.offsetTop };
+  showBar(w);
+  e.preventDefault();
+});
+addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const w = drag.w;
+  const x = Math.max(8, Math.min(innerWidth - w.offsetWidth - 8, e.clientX - drag.ox));
+  const y = Math.max(8, Math.min(innerHeight - w.offsetHeight - 8, e.clientY - drag.oy));
+  w.style.left = x + 'px';
+  w.style.top = y + 'px';
+  W.pos[w.dataset.w] = { x: +(x / innerWidth * 100).toFixed(2), y: +(y / innerHeight * 100).toFixed(2) };
+  showBar(w);
+});
+addEventListener('pointerup', () => { if (drag) { drag = null; saveW(); } });
 
 // ---------- workspace pill and focus mode ----------
 function closeCtx() { const c = document.getElementById('ctx'); if (c) c.remove(); }
@@ -304,22 +515,46 @@ function drawWs() {
     b.addEventListener('contextmenu', (e) => { e.preventDefault(); ctxMenu(b, i, s.name); });
     w.appendChild(b);
   });
+  // The white pill slides to the selected space with a spring (no slide on the very first draw).
+  const on = w.querySelector('.sp.on');
+  const mark = $('wsmark');
+  if (!on) { mark.style.width = '0'; return; }
+  const move = () => {
+    const base = $('ws').getBoundingClientRect().left + 1;
+    mark.style.width = on.offsetWidth + 'px';
+    mark.style.transform = 'translateX(' + (on.getBoundingClientRect().left - base + 4 - 4) + 'px)';
+  };
+  if (!mark.dataset.ready) {
+    mark.style.transition = 'none';
+    move();
+    requestAnimationFrame(() => requestAnimationFrame(() => { mark.style.transition = ''; mark.dataset.ready = '1'; }));
+  } else move();
 }
 $('wsadd').addEventListener('click', () => invoke('cmd_add_space', { name: 'Space ' + ((ST ? ST.spaces.length : 0) + 1) }));
 $('wsfocus').addEventListener('click', () => invoke('cmd_focus', { on: true }));
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && document.body.classList.contains('focus')) invoke('cmd_focus', { on: false });
+  if (e.key !== 'Escape') return;
+  if (editing) setEdit(false);
+  else if (document.body.classList.contains('focus')) invoke('cmd_focus', { on: false });
+});
+// Focus mode: touching the top edge brings the strip back for a moment.
+let peeked = false;
+addEventListener('mousemove', (e) => {
+  if (!document.body.classList.contains('focus')) { peeked = false; return; }
+  if (e.clientY <= 2 && !peeked) { peeked = true; invoke('cmd_focus_peek', { on: true }); }
+  else if (e.clientY > 40) peeked = false;
 });
 
 // Rust pushes state straight into this page (it has no event access).
 window.__qState = (s) => {
   ST = s;
   document.body.classList.toggle('focus', !!s.focus);
+  drawEngine(s.engine);
   drawWs();
   if (panelName === 'bookmarks') drawPanel();
 };
-window.__qHome = (s) => { H.settings = Object.assign(H.settings, s); applySettings(); tick(); };
-window.__qPanel = (name) => { panelName = name; drawPanel(); };
+window.__qHome = (s) => { const w = H.settings.widgets; H.settings = Object.assign(H.settings, s); H.settings.widgets = w; applySettings(); tick(); };
+window.__qPanel = (name) => { if (editing) setEdit(false); panelName = name; drawPanel(); };
 
 // ---------- start ----------
 (async () => {
@@ -329,8 +564,15 @@ window.__qPanel = (name) => { panelName = name; drawPanel(); };
   pan.x = c.x; pan.y = c.y;
   paint();
   const w = H.settings.widgets;
-  if (w && Array.isArray(w.tasks)) tasks = w.tasks.filter((t) => t && typeof t.text === 'string');
-  drawTasks(); drawTimer();
+  if (w && typeof w === 'object') {
+    if (Array.isArray(w.tasks)) W.tasks = w.tasks.filter((t) => t && typeof t.text === 'string');
+    if (w.pos && typeof w.pos === 'object') W.pos = w.pos;
+    if (w.style && typeof w.style === 'object') W.style = w.style;
+  }
+  document.querySelectorAll('.w').forEach(applyStyle);
+  drawEngine(H.engine);
+  drawTasks(); drawTimer(); drawMem(); placeAll();
+  document.body.classList.add('ready');
   try { ST = await invoke('get_state'); window.__qState(ST); } catch (_) {}
   tick();
   q.focus();
