@@ -1,13 +1,18 @@
 <!doctype html>
-<html>
+<html data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="home">
+  <div id="wpc"></div>
+  <div id="expc"></div>
   <aside class="panel">
-    <button class="row new" id="new"><span>＋</span><span class="t">New Tab</span><kbd>Ctrl+T</kbd></button>
+    <div class="head">
+      <button class="row new" id="new"><span class="plus">+</span><span class="t">New tab</span><kbd>Ctrl+T</kbd></button>
+      <button class="pin" id="pin" aria-label="Pin sidebar"><svg viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3 3v2H7v-2l3-3zM12 15v5"/></svg></button>
+    </div>
     <div class="list" id="list"></div>
   </aside>
   <script src="sidebar.js"></script>

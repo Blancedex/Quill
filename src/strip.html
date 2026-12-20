@@ -1,11 +1,13 @@
 <!doctype html>
-<html>
+<html data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="strip.css">
 </head>
-<body>
+<body class="home">
+  <div id="wpc"></div>
+  <div id="expc"></div>
   <div id="strip">
     <div class="rz rz-t"></div>
     <div class="rz rz-l"></div>
@@ -16,7 +18,7 @@
     <!-- Tab row: only shown in the horizontal layout. -->
     <div id="row1">
       <div id="tabs"></div>
-      <button class="ib" id="newtab" aria-label="New tab"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button class="ib sm" id="newtab" aria-label="New tab"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
       <div id="win1"></div>
     </div>
 
@@ -27,9 +29,14 @@
         <button class="ib" id="reload" aria-label="Reload"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-2.6-5.9M20 4v5h-5"/></svg></button>
       </div>
 
-      <button id="pill" aria-label="Search or enter address"><span id="urltext"></span></button>
+      <div id="pillbox">
+        <button id="pill" aria-label="Search or enter address"><svg class="si" viewBox="0 0 24 24"><path d="M11 4a7 7 0 100 14 7 7 0 000-14zM21 21l-5-5"/></svg><span id="urltext"></span></button>
+        <input id="urlin" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search or enter address" aria-label="Search or enter address">
+        <span id="hint"></span>
+      </div>
 
       <div class="right">
+        <button class="ib" id="layout" aria-label="Switch tab layout"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path id="lay" d="M9 5v14"/></svg></button>
         <button class="ib" id="star" aria-label="Bookmark this page"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></button>
         <button class="ib" id="menu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
         <div id="win2">
