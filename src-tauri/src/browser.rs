@@ -73,6 +73,9 @@ fn rect(x: f64, y: f64, w: f64, h: f64) -> Rect {
     }
 }
 
+/// Focus mode: set while the mouse is at the top edge, which brings the strip back for a moment.
+static FOCUS_PEEK: AtomicBool = AtomicBool::new(false);
+
 /// Focus mode only applies while the Home tab is showing.
 fn focus_on(app: &AppHandle) -> bool {
     with(app, |m| m.focus && m.active_is_home())
@@ -95,7 +98,7 @@ fn side_width(app: &AppHandle) -> f64 {
 
 /// Height of the top strip: one row, two rows with the horizontal tab row, none in focus mode.
 fn strip_h(app: &AppHandle) -> f64 {
-    if focus_on(app) {
+    if focus_on(app) && !FOCUS_PEEK.load(Ordering::SeqCst) {
         0.0
     } else if horizontal(app) {
         STRIP_H + TABS_H
@@ -244,7 +247,7 @@ pub fn layout(app: &AppHandle) {
     } else {
         EDGE_W
     };
-    let top = if c.focus {
+    let top = if c.focus && !FOCUS_PEEK.load(Ordering::SeqCst) {
         0.0
     } else if c.horiz {
         STRIP_H + TABS_H
@@ -1398,8 +1401,18 @@ pub async fn cmd_set_layout(app: AppHandle, name: String) {
     push_state(&app);
 }
 
+/// Focus mode: the mouse touched the top edge (show the strip) or left the strip (hide it).
+#[tauri::command]
+pub async fn cmd_focus_peek(app: AppHandle, on: bool) {
+    if !focus_on(&app) || FOCUS_PEEK.swap(on, Ordering::SeqCst) == on {
+        return;
+    }
+    layout(&app);
+}
+
 #[tauri::command]
 pub async fn cmd_focus(app: AppHandle, on: bool) {
+    FOCUS_PEEK.store(false, Ordering::SeqCst);
     with(&app, |m| m.focus = on);
     layout(&app);
     push_state(&app);
