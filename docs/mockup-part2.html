@@ -1,0 +1,1489 @@
+<script>
+(function() {
+  "use strict";
+
+  const $ = (s, r = document) => r.querySelector(s);
+  const C = 48;
+  const EDGE = 10;
+  const RM = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const IC = {
+    dl: "M4 15v4h16v-4M8 11l4 4 4-4M12 15V4",
+    bm: "M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z",
+    ex: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
+    hi: "M12 7v5l3 2M21 12a9 9 0 11-3-6.7",
+    st: "M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4",
+    ed: "M4 20h4L19 9l-4-4L4 16z",
+    pl: "M8 5v14l11-7z",
+    pa: "M9 5v14M15 5v14",
+    se: "M11 4a7 7 0 100 14 7 7 0 000-14zM21 21l-5-5",
+    sp: "M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 010 6",
+    sm: "M4 9v6h4l5 4V5L8 9zM17 9l4 6M21 9l-4 6",
+    pn: "M9 4h6l-1 6 3 3H7l3-3zM12 13v7"
+  };
+
+  function ic(n, s = 16) {
+    return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' + IC[n] + '"/></svg>';
+  }
+
+  function esc(str) {
+    return String(str).replace(/[&<>"]/g, function(m) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m];
+    });
+  }
+
+  /* 6 Subtle Quill Glass Chrome Tint Swatches (Dark + Light pairs) */
+  const CHROME_THEMES = [
+    { id: "graphite",   name: "Neutral Graphite", swatch: "#242322", dark: ["rgba(24,23,22,0.72)", "rgba(255,255,255,0.11)", "rgba(255,255,255,0.09)"], light: ["rgba(242,236,228,0.76)", "rgba(29,26,23,0.09)", "rgba(29,26,23,0.07)"] },
+    { id: "espresso",   name: "Warm Espresso",    swatch: "#332924", dark: ["rgba(38,31,28,0.74)", "rgba(255,238,225,0.12)", "rgba(255,238,225,0.09)"], light: ["rgba(238,228,218,0.78)", "rgba(62,46,35,0.10)", "rgba(62,46,35,0.07)"] },
+    { id: "plum",       name: "Deep Plum",        swatch: "#312433", dark: ["rgba(37,28,40,0.74)", "rgba(245,228,255,0.12)", "rgba(245,228,255,0.09)"], light: ["rgba(238,229,242,0.78)", "rgba(62,40,68,0.10)", "rgba(62,40,68,0.07)"] },
+    { id: "slate",      name: "Slate Dusk",       swatch: "#252c36", dark: ["rgba(28,33,41,0.74)", "rgba(226,238,255,0.12)", "rgba(226,238,255,0.09)"], light: ["rgba(229,236,245,0.78)", "rgba(38,52,68,0.10)", "rgba(38,52,68,0.07)"] },
+    { id: "moss",       name: "Forest Moss",      swatch: "#233029", dark: ["rgba(25,35,30,0.74)", "rgba(226,250,236,0.12)", "rgba(226,250,236,0.09)"], light: ["rgba(227,239,232,0.78)", "rgba(34,58,45,0.10)", "rgba(34,58,45,0.07)"] },
+    { id: "terracotta", name: "Warm Terracotta",  swatch: "#3a2721", dark: ["rgba(44,30,26,0.74)", "rgba(255,232,222,0.12)", "rgba(255,232,222,0.09)"], light: ["rgba(244,230,224,0.78)", "rgba(78,44,34,0.10)", "rgba(78,44,34,0.07)"] }
+  ];
+
+  const SP = [
+    ["Personal", ["#4b453e", "#38332e", "#2a2623"]],
+    ["School", ["#444240", "#35332f", "#272624"]],
+    ["Dev", ["#403a37", "#2e2a27", "#201d1b"]]
+  ];
+
+  const DEF_SIZE = {
+    search: [460, 46],
+    clock: [336, 144],
+    stats: [190, 144],
+    pomo: [190, 192],
+    tasks: [240, 192],
+    links: [288, 96],
+    pad: [240, 192]
+  };
+
+  const MIN_SIZE = {
+    search: [280, 46],
+    clock: [192, 96],
+    stats: [176, 120],
+    pomo: [176, 176],
+    tasks: [200, 160],
+    links: [200, 84],
+    pad: [180, 140]
+  };
+
+  const NAMES = {
+    search: "Search",
+    clock: "Clock",
+    stats: "Quill stats",
+    pomo: "Pomodoro",
+    tasks: "Quick tasks",
+    links: "Shortcuts",
+    pad: "Scratchpad"
+  };
+
+  const LK = [
+    ["YouTube", "Y", "https://youtube.com"],
+    ["GitHub", "G", "https://github.com/Blancedex/Quill"],
+    ["Mail", "M", "https://mail.proton.me"],
+    ["Docs", "D", "https://tauri.app"]
+  ];
+
+  const T = [
+    { t: "Pick a wallpaper", d: true },
+    { t: "Try the light theme", d: false },
+    { t: "Drag a widget fast", d: false }
+  ];
+
+  const P = { mode: "focus", left: 1500, on: false, len: 25 };
+
+  const S = {
+    edit: false,
+    space: 0,
+    top: 5,
+    w: [],
+    px: 0,
+    py: 0,
+    vx: 0,
+    vy: 0,
+    pan: false,
+    lx: 0,
+    ly: 0,
+    lay: "h",
+    pin: true,
+    x0: 0,
+    ready: false
+  };
+
+  const ST = {
+    blur: 40,
+    exp: 100,
+    wo: 100,
+    theme: "Dark",
+    chromeTheme: "graphite",
+    sleep: "10m",
+    audio: true,
+    eng: "DuckDuckGo",
+    block: true,
+    zoom: 100
+  };
+
+  const TB = [
+    { t: "Home", k: "H", u: "quill://home" },
+    { t: "YouTube", k: "Y", u: "https://youtube.com", au: true, mu: false },
+    { t: "Typography: Wikipedia", k: "W", u: "https://en.wikipedia.org/wiki/Typography" },
+    { t: "GitHub: Quill", k: "G", u: "https://github.com/Blancedex/Quill", sl: true }
+  ];
+  let TA = 0;
+
+  const E = {};
+  let D = null;
+  let R = null;
+  let uid = 0;
+  let openPopKey = null;
+
+  const stage = $("#stage");
+  const wp = $("#wp");
+  const pageView = $("#pageView");
+  const rt = document.documentElement.style;
+
+  const snap = v => Math.round(v / C) * C;
+
+  function clampBox(x, y, w, h) {
+    const W = window.innerWidth - S.x0;
+    const H = window.innerHeight;
+    const y0 = S.lay === "h" ? 96 : 64;
+    return {
+      x: Math.max(24, Math.min(Math.max(24, W - w - 70), x)),
+      y: Math.max(y0, Math.min(Math.max(y0, H - h - 84), y))
+    };
+  }
+
+  let toastTimer = null;
+  function toast(m) {
+    const t = $("#toast");
+    t.textContent = m;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 1300);
+  }
+
+  function applyChromeTheme() {
+    const entry = CHROME_THEMES.find(x => x.id === ST.chromeTheme) || CHROME_THEMES[0];
+    const isLight = document.documentElement.dataset.theme === "light";
+    const pal = isLight ? entry.light : entry.dark;
+    rt.setProperty("--ch-glass", pal[0]);
+    rt.setProperty("--ch-tab", pal[1]);
+    rt.setProperty("--ch-pill", pal[2]);
+  }
+
+  function updateChromeActive() {
+    const isHome = TB[TA].u === "quill://home";
+    const isUrlOpen = $("#url-wrap").classList.contains("open");
+    document.body.classList.toggle("chrome-active", !isHome || isUrlOpen);
+  }
+
+  function seg(opts, val, cb) {
+    const d = document.createElement("div");
+    d.className = "seg";
+    d.style.setProperty("--n", opts.length);
+    d.innerHTML = "<i></i>" + opts.map((x, k) => '<button data-k="' + k + '">' + esc(x) + "</button>").join("");
+    const set = k => {
+      d.style.setProperty("--k", k);
+      Array.from(d.children).slice(1).forEach((b, j) => b.classList.toggle("on", j === k));
+    };
+    set(Math.max(0, opts.indexOf(val)));
+    d.onclick = e => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      const k = +b.dataset.k;
+      set(k);
+      cb(opts[k], k);
+    };
+    return d;
+  }
+
+  function tg(l, v, cb) {
+    const r = document.createElement("label");
+    r.className = "r";
+    r.innerHTML = "<span>" + esc(l) + '</span><span class="tg"><input type="checkbox"' + (v ? " checked" : "") + "><i></i></span>";
+    r.querySelector("input").onchange = e => cb(e.target.checked);
+    return r;
+  }
+
+  function rg(l, v, a, b, cb) {
+    const r = document.createElement("label");
+    r.className = "r";
+    r.innerHTML = "<span>" + esc(l) + '</span><input type="range" min="' + a + '" max="' + b + '" value="' + v + '">';
+    r.querySelector("input").oninput = e => cb(+e.target.value);
+    return r;
+  }
+
+  function row(l, c) {
+    const r = document.createElement("div");
+    r.className = "r";
+    r.innerHTML = "<span>" + esc(l) + "</span>";
+    r.append(c);
+    return r;
+  }
+
+  function greet(h) {
+    if (h < 5) return "Good night";
+    if (h < 12) return "Good morning";
+    if (h < 18) return "Good afternoon";
+    return "Good evening";
+  }
+
+  /* =========================================================================
+     HOMESCREEN-ONLY 60FPS HTML5 CANVAS GRAPH PAPER
+     ========================================================================= */
+  const gridCanvas = $("#gridCanvas");
+  const gctx = gridCanvas.getContext("2d");
+  const litCells = new Map();
+  let gridDirty = false;
+
+  function resizeGridCanvas() {
+    const rect = gridCanvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.floor(rect.width));
+    const h = Math.max(1, Math.floor(rect.height));
+    gridCanvas.width = Math.floor(w * dpr);
+    gridCanvas.height = Math.floor(h * dpr);
+    gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    gridDirty = true;
+  }
+
+  function touchGridCell(clientX, clientY) {
+    if (!S.edit || document.body.classList.contains("on-page")) return;
+    const rect = gridCanvas.getBoundingClientRect();
+    if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return;
+    const cx = Math.floor((clientX - rect.left) / C);
+    const cy = Math.floor((clientY - rect.top) / C);
+    litCells.set(cx + "," + cy, { cx, cy, a: 1 });
+    gridDirty = true;
+  }
+
+  function drawGridCanvas() {
+    if (!S.edit && litCells.size === 0) return;
+    if (!gridDirty && litCells.size === 0) return;
+    const rect = gridCanvas.getBoundingClientRect();
+    const W = rect.width;
+    const H = rect.height;
+    const isLight = document.documentElement.dataset.theme === "light";
+    gctx.clearRect(0, 0, W, H);
+
+    gctx.beginPath();
+    gctx.strokeStyle = isLight ? "rgba(29,26,23,0.075)" : "rgba(255,255,255,0.055)";
+    gctx.lineWidth = 1;
+    for (let x = 0.5; x < W; x += C) {
+      gctx.moveTo(x, 0);
+      gctx.lineTo(x, H);
+    }
+    for (let y = 0.5; y < H; y += C) {
+      gctx.moveTo(0, y);
+      gctx.lineTo(W, y);
+    }
+    gctx.stroke();
+
+    for (const [key, cell] of litCells) {
+      const fillA = (isLight ? 0.09 : 0.11) * cell.a;
+      const strokeA = (isLight ? 0.22 : 0.24) * cell.a;
+      gctx.fillStyle = isLight
+        ? "rgba(29,26,23," + fillA.toFixed(3) + ")"
+        : "rgba(255,255,255," + fillA.toFixed(3) + ")";
+      gctx.fillRect(cell.cx * C, cell.cy * C, C, C);
+      gctx.strokeStyle = isLight
+        ? "rgba(29,26,23," + strokeA.toFixed(3) + ")"
+        : "rgba(255,255,255," + strokeA.toFixed(3) + ")";
+      gctx.strokeRect(cell.cx * C + 0.5, cell.cy * C + 0.5, C - 1, C - 1);
+      cell.a *= 0.90;
+      if (cell.a < 0.012) litCells.delete(key);
+    }
+    gridDirty = litCells.size > 0;
+  }
+
+  /* =========================================================================
+     WIDGET RENDERING & BINDING
+     ========================================================================= */
+  const BODY = {
+    search: w =>
+      '<div class="sp">' + ic("se", 17) +
+      '<input placeholder="Search or enter address">' +
+      '<button class="eng">' + esc(w.eng) + "</button></div>",
+
+    clock: w => {
+      if (w.face === "analog") {
+        let ticks = "";
+        for (let k = 0; k < 12; k++) {
+          ticks += '<line y1="-41" y2="-' + (k % 3 ? 43 : 38) + '" transform="rotate(' + (k * 30) + ')" stroke="var(--dim)" stroke-width="' + (k % 3 ? 0.8 : 1.4) + '"/>';
+        }
+        return '<svg class="an" viewBox="-50 -50 100 100"><circle r="47" fill="none" stroke="var(--line)"/>' +
+          ticks +
+          '<line class="hh" y2="-24" stroke="var(--fg)" stroke-width="2.4" stroke-linecap="round"/>' +
+          '<line class="mh" y2="-36" stroke="var(--fg)" stroke-width="1.6" stroke-linecap="round"/>' +
+          '<line class="sh" y1="6" y2="-38" stroke="var(--mut)" stroke-width=".8"/></svg>';
+      }
+      if (w.face === "minimal") return '<div class="g"></div><div class="t2"></div>';
+      return '<div class="t"></div><div class="sub"></div>';
+    },
+
+    stats: w => {
+      if (w.disp === "bars") {
+        const vals = [40, 62, 35, 78, 55, 90, 70];
+        return '<div class="kk">Freed this week</div><div class="bars">' +
+          vals.map((v, k) => '<b style="--h:' + v + '%;--d:' + (k * 60) + 'ms"></b>').join("") +
+          "</div>";
+      }
+      return '<div class="row2"><svg class="ring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16"/><circle class="fg" cx="20" cy="20" r="16" pathLength="100" stroke-dasharray="0 100"/></svg><div><div class="big"><span class="num">0</span> MB</div><div class="kk">freed by sleeping tabs</div></div></div>';
+    },
+
+    pomo: () =>
+      '<div class="pr"><svg class="ring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17"/><circle class="fg" cx="20" cy="20" r="17" pathLength="100" stroke-dasharray="100 100"/></svg><div class="pt"></div></div><div class="prow"></div>',
+
+    tasks: () =>
+      '<div class="th"><span class="kk">Quick tasks</span><span class="kk cnt"></span></div>' +
+      '<div class="pg"><i></i></div><div class="tl">' +
+      T.map((t, k) =>
+        '<label class="tk' + (t.d ? " d" : "") + '"><input type="checkbox" data-k="' + k + '"' + (t.d ? " checked" : "") + '>' +
+        '<span class="ck"><svg viewBox="0 0 12 12"><path d="M2.5 6.4l2.3 2.3 4.7-5"/></svg></span>' +
+        '<span class="tx">' + esc(t.t) + "</span></label>"
+      ).join("") +
+      '</div><input class="add" placeholder="Add a task">',
+
+    links: w =>
+      '<div class="lk">' +
+      LK.map(item => '<button class="tile"><i>' + item[1] + "</i>" + (w.labels ? "<small>" + esc(item[0]) + "</small>" : "") + "</button>").join("") +
+      "</div>",
+
+    pad: () =>
+      '<div class="kk">Scratchpad</div><textarea class="ta" spellcheck="false">Tonight\n- finish the Home layout\n- pick a wallpaper</textarea>'
+  };
+
+  const BIND = {
+    search(w, el) {
+      const i = $("input", el);
+      const sp = $(".sp", el);
+      sp.addEventListener("pointerdown", e => {
+        if (S.edit || e.target.closest(".eng")) return;
+        if (document.activeElement === i) {
+          e.preventDefault();
+          i.blur();
+        } else if (e.target !== i) {
+          e.preventDefault();
+          i.focus();
+        }
+      });
+      i.onkeydown = e => {
+        if (e.key === "Enter" && i.value.trim()) navigateActive(i.value.trim());
+        else if (e.key === "Escape") i.blur();
+      };
+      $(".eng", el).onclick = () => {
+        const L = ["DDG", "Google", "Kagi"];
+        w.eng = L[(L.indexOf(w.eng) + 1) % 3];
+        render(w);
+      };
+    },
+    stats(w, el) {
+      requestAnimationFrame(() => {
+        const f = $(".fg", el);
+        const b = $(".bars", el);
+        if (f) f.setAttribute("stroke-dasharray", "68 100");
+        if (b) b.classList.add("go");
+      });
+      const n = $(".num", el);
+      if (n) {
+        const t0 = performance.now();
+        const step = t => {
+          const k = Math.min(1, (t - t0) / 800);
+          n.textContent = Math.round(412 * (1 - Math.pow(1 - k, 3)));
+          if (k < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }
+    },
+    pomo(w, el) {
+      const r = $(".prow", el);
+      const b = document.createElement("button");
+      b.className = "pp";
+      b.innerHTML = ic(P.on ? "pa" : "pl", 14);
+      b.onclick = () => {
+        P.on = !P.on;
+        S.w.filter(x => x.type === "pomo").forEach(render);
+      };
+      r.append(seg(["Focus", "Break"], P.mode === "focus" ? "Focus" : "Break", v => pset(v === "Focus" ? "focus" : "break")), b);
+      pomoUpd();
+    },
+    tasks(w, el) {
+      const up = () => {
+        const d = T.filter(t => t.d).length;
+        $(".cnt", el).textContent = d + " of " + T.length;
+        $(".pg i", el).style.width = (T.length ? (d / T.length) * 100 : 0) + "%";
+      };
+      up();
+      el.querySelectorAll(".tk input").forEach(i => {
+        i.onchange = () => {
+          T[+i.dataset.k].d = i.checked;
+          i.closest(".tk").classList.toggle("d", i.checked);
+          up();
+        };
+      });
+      $(".add", el).onkeydown = e => {
+        if (e.key === "Enter" && e.target.value.trim()) {
+          T.push({ t: e.target.value.trim(), d: false });
+          S.w.filter(x => x.type === "tasks").forEach(render);
+        }
+      };
+    },
+    links(w, el) {
+      el.querySelectorAll(".tile").forEach((b, k) => {
+        b.onclick = () => navigateActive(LK[k][2]);
+      });
+    }
+  };
+
+  function mk(type, x, y, o = {}) {
+    const [dw, dh] = DEF_SIZE[type];
+    return Object.assign(
+      { id: "w" + (++uid), type, x, y, w: dw, h: dh, z: ++S.top, st: "glass", sc: 1, op: 0.55, rad: 22 },
+      { face: "digital", h24: true, sec: false, disp: "ring", labels: true, eng: "DDG" },
+      o
+    );
+  }
+
+  function build(w) {
+    const el = document.createElement("div");
+    el.dataset.id = w.id;
+    el.innerHTML =
+      '<div class="ec">' +
+      '<button data-a="cfg" title="Customize">' + ic("st", 13) + "</button>" +
+      '<button data-a="del" title="Remove">×</button>' +
+      '</div><div class="min-badge"></div><div class="wb"></div>';
+    E[w.id] = el;
+    stage.append(el);
+    render(w);
+    pos(el, w.x, w.y);
+  }
+
+  function render(w) {
+    const el = E[w.id];
+    const [mw, mh] = MIN_SIZE[w.type];
+    w.w = Math.max(mw, w.w);
+    w.h = Math.max(mh, w.h);
+    el.className = "wg s-" + w.st + " k-" + w.type;
+    el.style.width = w.w + "px";
+    el.style.height = w.h + "px";
+    el.style.zIndex = w.z;
+    el.style.setProperty("--ws", w.sc);
+    el.style.setProperty("--wop", w.op);
+    el.style.setProperty("--wr", w.rad + "px");
+    $(".min-badge", el).textContent = "MIN " + mw + "×" + mh;
+    const b = $(".wb", el);
+    b.innerHTML = BODY[w.type](w);
+    if (BIND[w.type]) BIND[w.type](w, el);
+    if (w.type === "clock") tick();
+    const p = clampBox(w.x, w.y, w.w, w.h);
+    w.x = p.x;
+    w.y = p.y;
+    pos(el, w.x, w.y);
+  }
+
+  function pos(el, x, y, s = 1) {
+    el.style.transform = "translate3d(" + x + "px," + y + "px,0) scale(" + s + ")";
+  }
+
+  function tick() {
+    const d = new Date();
+    const h = d.getHours();
+    const m = String(d.getMinutes()).padStart(2, "0");
+    const dt = d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+    for (const w of S.w) {
+      if (w.type !== "clock") continue;
+      const el = E[w.id];
+      const q = x => $(x, el);
+      const tm = (w.h24 ? String(h).padStart(2, "0") : (h % 12 || 12)) + ":" + m + (w.sec ? ":" + String(d.getSeconds()).padStart(2, "0") : "");
+      if (w.face === "analog") {
+        q(".hh").setAttribute("transform", "rotate(" + ((h % 12) * 30 + d.getMinutes() / 2) + ")");
+        q(".mh").setAttribute("transform", "rotate(" + (d.getMinutes() * 6) + ")");
+        q(".sh").setAttribute("transform", "rotate(" + (d.getSeconds() * 6) + ")");
+      } else if (w.face === "minimal") {
+        q(".g").textContent = greet(h);
+        q(".t2").textContent = tm + " · " + dt;
+      } else {
+        q(".t").textContent = tm;
+        q(".sub").textContent = dt + " · 2 tabs sleeping · 184 MB freed";
+      }
+    }
+  }
+  setInterval(tick, 1000);
+
+  function pset(m) {
+    P.mode = m;
+    P.left = (m === "focus" ? P.len : 5) * 60;
+    P.on = false;
+    S.w.filter(x => x.type === "pomo").forEach(render);
+  }
+
+  function pomoUpd() {
+    const tot = (P.mode === "focus" ? P.len : 5) * 60;
+    S.w.filter(x => x.type === "pomo").forEach(w => {
+      const el = E[w.id];
+      $(".pt", el).textContent = String(Math.floor(P.left / 60)).padStart(2, "0") + ":" + String(P.left % 60).padStart(2, "0");
+      $(".fg", el).setAttribute("stroke-dasharray", ((P.left / tot) * 100) + " 100");
+    });
+  }
+  setInterval(() => {
+    if (P.on && P.left > 0) {
+      P.left--;
+      pomoUpd();
+      if (!P.left) {
+        P.on = false;
+        toast("Timer done");
+        S.w.filter(x => x.type === "pomo").forEach(render);
+      }
+    }
+  }, 1000);
+
+  function layout() {
+    const W = window.innerWidth - S.x0;
+    const H = window.innerHeight;
+    const rx = snap(W - 190 - 90);
+    S.w = [
+      mk("search", snap((W - 460) / 2), snap(H * 0.42), { rad: 30 }),
+      mk("clock", C, snap(H - 144 - 84), { st: "clear" }),
+      mk("stats", rx, 112),
+      mk("pomo", rx, snap(112 + 144 + 28)),
+      mk("tasks", C, snap(H * 0.2))
+    ];
+    S.w.forEach(build);
+  }
+
+  function front(w) {
+    w.z = ++S.top;
+    E[w.id].style.zIndex = w.z;
+  }
+
+  const byId = id => S.w.find(w => w.id === id);
+
+  /* =========================================================================
+     EDGE/CORNER RESIZE + RUBBER-BAND + DIRECT LERP DRAG
+     ========================================================================= */
+  function detectEdge(el, cx, cy) {
+    const r = el.getBoundingClientRect();
+    const top = cy - r.top <= EDGE;
+    const bot = r.bottom - cy <= EDGE;
+    const left = cx - r.left <= EDGE;
+    const right = r.right - cx <= EDGE;
+    let dir = "";
+    if (top) dir += "n";
+    else if (bot) dir += "s";
+    if (left) dir += "w";
+    else if (right) dir += "e";
+    return dir;
+  }
+
+  function cursorFor(dir) {
+    if (dir === "n" || dir === "s") return "ns-resize";
+    if (dir === "e" || dir === "w") return "ew-resize";
+    if (dir === "nw" || dir === "se") return "nwse-resize";
+    if (dir === "ne" || dir === "sw") return "nesw-resize";
+    return "";
+  }
+
+  stage.addEventListener("pointermove", e => {
+    if (!S.edit || D || R) return;
+    const el = e.target.closest(".wg");
+    stage.querySelectorAll(".wg[data-edge]").forEach(x => {
+      if (x !== el) {
+        delete x.dataset.edge;
+        x.style.cursor = "";
+      }
+    });
+    if (!el || e.target.closest(".ec")) {
+      if (el) {
+        delete el.dataset.edge;
+        el.style.cursor = "";
+      }
+      return;
+    }
+    const dir = detectEdge(el, e.clientX, e.clientY);
+    if (dir) {
+      el.dataset.edge = dir;
+      el.style.cursor = cursorFor(dir);
+    } else {
+      delete el.dataset.edge;
+      el.style.cursor = "grab";
+    }
+  });
+
+  stage.addEventListener("pointerdown", e => {
+    const el = e.target.closest(".wg");
+    if (!el) return;
+    const w = byId(el.dataset.id);
+    front(w);
+    if (!S.edit || e.target.closest(".ec, .eng")) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    const dir = detectEdge(el, e.clientX, e.clientY);
+    if (dir) {
+      const [mw, mh] = MIN_SIZE[w.type];
+      el.classList.remove("springing");
+      el.classList.add("resizing");
+      R = {
+        w, el, dir,
+        sx: e.clientX, sy: e.clientY,
+        ox: w.x, oy: w.y, ow: w.w, oh: w.h,
+        mw, mh, rw: w.w, rh: w.h, rx: w.x, ry: w.y
+      };
+      document.body.style.cursor = cursorFor(dir);
+    } else {
+      D = {
+        w, el,
+        sx: e.clientX, sy: e.clientY,
+        ox: w.x, oy: w.y, cx: w.x, cy: w.y, tx: w.x, ty: w.y,
+        settle: 0
+      };
+      if (!RM) el.style.filter = "url(#mb)";
+      el.classList.add("drag");
+    }
+  });
+
+  stage.addEventListener("click", e => {
+    const b = e.target.closest(".ec button");
+    if (!b) return;
+    e.stopPropagation();
+    const w = byId(b.closest(".wg").dataset.id);
+    if (b.dataset.a === "del") {
+      E[w.id].remove();
+      S.w = S.w.filter(x => x !== w);
+      closePops();
+    } else if (b.dataset.a === "cfg") {
+      openCfg(w, E[w.id]);
+    }
+  });
+
+  window.addEventListener("pointermove", e => {
+    if (R) {
+      const dx = e.clientX - R.sx;
+      const dy = e.clientY - R.sy;
+      let rawW = R.ow;
+      let rawH = R.oh;
+      let nx = R.ox;
+      let ny = R.oy;
+      if (R.dir.includes("e")) rawW = R.ow + dx;
+      if (R.dir.includes("s")) rawH = R.oh + dy;
+      if (R.dir.includes("w")) rawW = R.ow - dx;
+      if (R.dir.includes("n")) rawH = R.oh - dy;
+
+      const underW = rawW < R.mw;
+      const underH = rawH < R.mh;
+      const effW = underW ? Math.max(R.mw * 0.65, R.mw - (R.mw - rawW) * 0.28) : rawW;
+      const effH = underH ? Math.max(R.mh * 0.65, R.mh - (R.mh - rawH) * 0.28) : rawH;
+
+      if (R.dir.includes("w")) nx = R.ox + (R.ow - effW);
+      if (R.dir.includes("n")) ny = R.oy + (R.oh - effH);
+
+      R.rx = nx;
+      R.ry = ny;
+      R.rw = effW;
+      R.rh = effH;
+      R.el.classList.toggle("at-min", underW || underH);
+      R.el.style.width = effW + "px";
+      R.el.style.height = effH + "px";
+      pos(R.el, nx, ny);
+    }
+    if (D && !D.settle) {
+      const p = clampBox(D.ox + e.clientX - D.sx, D.oy + e.clientY - D.sy, D.w.w, D.w.h);
+      D.tx = p.x;
+      D.ty = p.y;
+    }
+    if (S.pan) {
+      const dx = e.clientX - S.lx;
+      const dy = e.clientY - S.ly;
+      S.lx = e.clientX;
+      S.ly = e.clientY;
+      const m = lim(S.px + dx, S.py + dy);
+      S.vx = m.x - S.px;
+      S.vy = m.y - S.py;
+      S.px = m.x;
+      S.py = m.y;
+      wpos();
+    }
+    if (S.edit) touchGridCell(e.clientX, e.clientY);
+  });
+
+  window.addEventListener("pointerup", () => {
+    S.pan = false;
+    document.body.classList.remove("pan");
+    if (R) {
+      const r = R;
+      R = null;
+      document.body.style.cursor = "";
+      r.el.classList.remove("resizing", "at-min");
+      const fw = Math.max(r.mw, Math.round(r.rw));
+      const fh = Math.max(r.mh, Math.round(r.rh));
+      const fx = r.dir.includes("w") ? r.ox + (r.ow - fw) : r.rx;
+      const fy = r.dir.includes("n") ? r.oy + (r.oh - fh) : r.ry;
+      const c = clampBox(fx, fy, fw, fh);
+      r.w.x = c.x;
+      r.w.y = c.y;
+      r.w.w = fw;
+      r.w.h = fh;
+      r.el.classList.add("springing");
+      r.el.style.width = fw + "px";
+      r.el.style.height = fh + "px";
+      pos(r.el, c.x, c.y);
+      setTimeout(() => r.el.classList.remove("springing"), 400);
+    }
+    if (D && !D.settle) {
+      const p = clampBox(snap(D.tx), snap(D.ty), D.w.w, D.w.h);
+      D.w.x = p.x;
+      D.w.y = p.y;
+      D.tx = p.x;
+      D.ty = p.y;
+      D.settle = 1;
+    }
+  });
+
+  document.addEventListener("pointerdown", e => {
+    if (document.body.classList.contains("on-page")) return;
+    if (e.button || e.target.closest(".wg,.dock,#top,#ep,.pop,#rail,#side,#htabs,#mm,#sm")) return;
+    S.pan = true;
+    S.vx = 0;
+    S.vy = 0;
+    S.lx = e.clientX;
+    S.ly = e.clientY;
+    document.body.classList.add("pan");
+  });
+
+  const lim = (x, y) => ({
+    x: Math.max(-window.innerWidth * 0.18, Math.min(window.innerWidth * 0.18, x)),
+    y: Math.max(-window.innerHeight * 0.18, Math.min(window.innerHeight * 0.18, y))
+  });
+  const wpos = () => {
+    wp.style.transform = "translate3d(" + S.px + "px," + S.py + "px,0)";
+  };
+
+  function loop() {
+    if (!S.pan && (Math.abs(S.vx) > 0.08 || Math.abs(S.vy) > 0.08)) {
+      const m = lim(S.px + S.vx, S.py + S.vy);
+      S.px = m.x;
+      S.py = m.y;
+      S.vx *= 0.92;
+      S.vy *= 0.92;
+      wpos();
+    }
+    if (D) {
+      const d = D;
+      const px = d.cx;
+      const py = d.cy;
+      const k = d.settle ? 0.25 : 0.3;
+      d.cx += (d.tx - d.cx) * k;
+      d.cy += (d.ty - d.cy) * k;
+      if (!RM) {
+        const bx = Math.min(8, Math.abs(d.cx - px) * 0.38).toFixed(2);
+        const by = Math.min(8, Math.abs(d.cy - py) * 0.38).toFixed(2);
+        $("#mbs").setAttribute("stdDeviation", bx + " " + by);
+      }
+      pos(d.el, d.cx, d.cy, d.settle ? 1 : 1.02);
+      if (d.settle && Math.hypot(d.tx - d.cx, d.ty - d.cy) < 0.4) {
+        pos(d.el, d.tx, d.ty);
+        d.el.style.filter = "";
+        d.el.classList.remove("drag");
+        $("#mbs").setAttribute("stdDeviation", "0 0");
+        D = null;
+      }
+    }
+    drawGridCanvas();
+    requestAnimationFrame(loop);
+  }
+
+  /* =========================================================================
+     TOGGLE-TO-CLOSE POPOVERS
+     ========================================================================= */
+  function closePops() {
+    document.querySelectorAll(".pop").forEach(p => p.classList.remove("open"));
+    openPopKey = null;
+  }
+
+  document.addEventListener("pointerdown", e => {
+    if (!e.target.closest(".pop,#ep,.ec")) closePops();
+  });
+
+  function place(p, x, y) {
+    p.classList.add("open");
+    p.style.left = Math.max(8, Math.min(window.innerWidth - p.offsetWidth - 8, x)) + "px";
+    p.style.top = Math.max(8, Math.min(window.innerHeight - p.offsetHeight - 8, y)) + "px";
+  }
+
+  function openCfg(w, el) {
+    const key = "cfg:" + w.id;
+    if (openPopKey === key) {
+      closePops();
+      return;
+    }
+    closePops();
+    openPopKey = key;
+    const p = $("#cfg");
+    p.innerHTML = "<h4>" + esc(NAMES[w.type]) + "</h4>";
+    const Rn = () => render(w);
+    if (w.type === "clock") {
+      p.append(
+        row("Face", seg(["Digital", "Analog", "Minimal"], { digital: "Digital", analog: "Analog", minimal: "Minimal" }[w.face], v => { w.face = v.toLowerCase(); Rn(); })),
+        tg("24-hour", w.h24, v => { w.h24 = v; Rn(); }),
+        tg("Show seconds", w.sec, v => { w.sec = v; Rn(); })
+      );
+    }
+    if (w.type === "stats") {
+      p.append(row("Display", seg(["Ring", "Bars"], w.disp === "bars" ? "Bars" : "Ring", v => { w.disp = v.toLowerCase(); Rn(); })));
+    }
+    if (w.type === "pomo") {
+      p.append(row("Focus minutes", seg(["15", "25", "50"], String(P.len), v => { P.len = +v; pset("focus"); })));
+    }
+    if (w.type === "links") {
+      p.append(tg("Show labels", w.labels, v => { w.labels = v; Rn(); }));
+    }
+    if (w.type === "search") {
+      p.append(row("Engine", seg(["DDG", "Google", "Kagi"], w.eng, v => { w.eng = v; Rn(); })));
+    }
+    p.append(
+      row("Style", seg(["Clear", "Glass", "Solid"], { clear: "Clear", glass: "Glass", solid: "Solid" }[w.st], v => { w.st = v.toLowerCase(); Rn(); })),
+      row("Text size", seg(["S", "M", "L"], w.sc < 1 ? "S" : w.sc > 1 ? "L" : "M", (v, k) => { w.sc = [0.88, 1, 1.14][k]; Rn(); })),
+      rg("Opacity", Math.round(w.op * 100), 10, 100, v => { w.op = v / 100; el.style.setProperty("--wop", w.op); }),
+      rg("Corner radius", w.rad, 0, 36, v => { w.rad = v; el.style.setProperty("--wr", v + "px"); })
+    );
+    const r = el.getBoundingClientRect();
+    place(p, r.right + 10, r.top);
+  }
+
+  function addW(t) {
+    const [dw, dh] = DEF_SIZE[t];
+    const o = (S.w.length % 4) * C;
+    const p = clampBox(2 * C + o, 2 * C + o, dw, dh);
+    const w = mk(t, p.x, p.y, t === "clock" ? { st: "clear" } : {});
+    S.w.push(w);
+    build(w);
+    closePops();
+  }
+
+  $("#add").onclick = e => {
+    if (openPopKey === "add") {
+      closePops();
+      return;
+    }
+    closePops();
+    openPopKey = "add";
+    const m = $("#addm");
+    m.innerHTML = "<h4>Add widget</h4>";
+    Object.keys(NAMES).forEach(t => {
+      const b = document.createElement("button");
+      b.className = "b";
+      b.textContent = NAMES[t];
+      b.onclick = () => addW(t);
+      m.append(b);
+    });
+    const r = e.target.getBoundingClientRect();
+    place(m, r.left, r.bottom + 8);
+  };
+
+  $("#bgb").onclick = e => {
+    if (openPopKey === "bg") {
+      closePops();
+      return;
+    }
+    closePops();
+    openPopKey = "bg";
+    const m = $("#bgm");
+    m.innerHTML = "<h4>Background</h4>";
+    m.append(
+      rg("Blur", ST.blur, 0, 80, v => { ST.blur = v; rt.setProperty("--blur", v + "px"); }),
+      rg("Exposure", ST.exp, 40, 120, v => { ST.exp = v; rt.setProperty("--exp", v / 100); }),
+      rg("Opacity", ST.wo, 20, 100, v => { ST.wo = v; rt.setProperty("--wo", v / 100); })
+    );
+    const b = document.createElement("button");
+    b.className = "b";
+    b.textContent = "Reset position";
+    b.onclick = () => {
+      S.px = 0;
+      S.py = 0;
+      S.vx = 0;
+      S.vy = 0;
+      wpos();
+      toast("Background reset");
+    };
+    m.append(b);
+    const r = e.target.getBoundingClientRect();
+    place(m, r.left, r.bottom + 8);
+  };
+
+  /* =========================================================================
+     EXPANDING FULL-WIDTH URL PILL + BRAVE CHROME + SIMULATED PAGE VIEW
+     ========================================================================= */
+  const urlWrap = $("#url-wrap");
+  const urlPill = $("#url-pill");
+  const urlLabel = $("#url-label");
+  const urlInput = $("#url-input");
+  const urlDrop = $("#url-drop");
+  let udItems = [];
+  let udSel = 0;
+
+  function openUrlBar() {
+    closePops();
+    $("#mm").classList.remove("open");
+    urlWrap.classList.add("open");
+    updateChromeActive();
+    urlInput.value = TB[TA].u === "quill://home" ? "" : TB[TA].u;
+    renderUrlDrop(urlInput.value);
+    requestAnimationFrame(() => {
+      urlInput.focus();
+      urlInput.select();
+    });
+  }
+
+  function closeUrlBar() {
+    urlWrap.classList.remove("open");
+    urlInput.blur();
+    updateChromeActive();
+  }
+
+  function renderUrlDrop(q) {
+    const query = q.trim();
+    const ql = query.toLowerCase();
+    const hint = $("#url-hint");
+    if (hint) hint.textContent = query ? (query.includes(".") ? "Go · Enter" : ST.eng + " · Enter") : ST.eng;
+    udItems = [];
+    if (query) {
+      udItems.push({
+        title: query,
+        sub: query.includes(".") ? "Go to " + query : "Search with " + ST.eng,
+        tag: "Enter",
+        action: () => navigateActive(query)
+      });
+    }
+    TB.forEach((tab, idx) => {
+      if (!ql || tab.t.toLowerCase().includes(ql) || tab.u.toLowerCase().includes(ql)) {
+        udItems.push({
+          title: tab.t,
+          sub: tab.u,
+          tag: "Open tab",
+          action: () => {
+            tab.sl = false;
+            TA = idx;
+            tabsRender();
+            syncActiveView();
+            closeUrlBar();
+          }
+        });
+      }
+    });
+    LK.forEach(([name, , url]) => {
+      if (!ql || name.toLowerCase().includes(ql) || url.toLowerCase().includes(ql)) {
+        udItems.push({
+          title: name,
+          sub: url,
+          tag: "Bookmark",
+          action: () => navigateActive(url)
+        });
+      }
+    });
+    udItems = udItems.slice(0, 6);
+    udSel = 0;
+    urlDrop.innerHTML = udItems.map((it, idx) =>
+      '<button class="ud-item' + (idx === udSel ? " sel" : "") + '" data-i="' + idx + '">' +
+      '<div class="ud-left"><span>' + esc(it.title) + '</span><span class="ud-sub">' + esc(it.sub) + "</span></div>" +
+      '<span class="ud-tag">' + esc(it.tag) + "</span></button>"
+    ).join("");
+  }
+
+  function navigateActive(raw) {
+    const q = raw.trim();
+    if (!q) return;
+    closeUrlBar();
+    if (q === "quill://home") {
+      TB[TA].t = "Home";
+      TB[TA].k = "H";
+      TB[TA].u = "quill://home";
+      tabsRender();
+      syncActiveView();
+      return;
+    }
+    const isUrl = /^https?:\/\//i.test(q) || /^quill:\/\//i.test(q) || (q.includes(".") && !q.includes(" "));
+    const fullUrl = isUrl ? (/^[a-z]+:\/\//i.test(q) ? q : "https://" + q) : "https://duckduckgo.com/?q=" + encodeURIComponent(q);
+    let host = q;
+    try {
+      host = new URL(fullUrl).hostname.replace(/^www\./, "");
+    } catch (_) {}
+    TB[TA].t = isUrl ? host : q + " — " + ST.eng;
+    TB[TA].k = (TB[TA].t[0] || "Q").toUpperCase();
+    TB[TA].u = fullUrl;
+    TB[TA].sl = false;
+    tabsRender();
+    syncActiveView();
+  }
+
+  function syncActiveView() {
+    const tab = TB[TA];
+    urlLabel.textContent = tab.u;
+    const isHome = tab.u === "quill://home";
+    document.body.classList.toggle("on-page", !isHome);
+    updateChromeActive();
+    if (!isHome) {
+      if (S.edit) setEdit(false);
+      const cards = [
+        { t: "Quill Repository", u: "https://github.com/Blancedex/Quill", d: "Minimal desktop browser built with Tauri 2 and system webviews." },
+        { t: "Typography — Wikipedia", u: "https://en.wikipedia.org/wiki/Typography", d: "The art and technique of arranging type for legibility and rhythm." },
+        { t: "Tauri 2 Documentation", u: "https://tauri.app", d: "Build smaller, faster, and more secure desktop applications." }
+      ];
+      pageView.innerHTML =
+        '<div class="pv-inner">' +
+        '<div class="pv-head"><div><div class="pv-url">' + esc(tab.u) + '</div><h1 class="pv-title">' + esc(tab.t) + "</h1></div>" +
+        '<button class="bn" id="pv-home">← Back to Home</button></div>' +
+        '<p style="color:var(--mut);margin:0;">Simulated monochrome page view inside Quill. Click any link below or press Ctrl+L to navigate.</p>' +
+        '<div class="pv-grid">' +
+        cards.map(c => '<div class="pv-card" data-nav="' + esc(c.u) + '"><h4>' + esc(c.t) + '</h4><p>' + esc(c.d) + "</p></div>").join("") +
+        "</div></div>";
+      $("#pv-home", pageView).onclick = () => navigateActive("quill://home");
+      pageView.querySelectorAll("[data-nav]").forEach(c => {
+        c.onclick = () => navigateActive(c.dataset.nav);
+      });
+    } else {
+      resizeGridCanvas();
+    }
+  }
+
+  urlPill.onclick = () => {
+    if (!urlWrap.classList.contains("open")) openUrlBar();
+  };
+  urlInput.oninput = () => renderUrlDrop(urlInput.value);
+  urlInput.onkeydown = e => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeUrlBar();
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      udSel = (udSel + 1) % Math.max(1, udItems.length);
+      urlDrop.querySelectorAll(".ud-item").forEach((el, i) => el.classList.toggle("sel", i === udSel));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      udSel = (udSel - 1 + udItems.length) % Math.max(1, udItems.length);
+      urlDrop.querySelectorAll(".ud-item").forEach((el, i) => el.classList.toggle("sel", i === udSel));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (udItems[udSel]) udItems[udSel].action();
+      else navigateActive(urlInput.value);
+    }
+  };
+  urlDrop.onpointerdown = e => {
+    const b = e.target.closest(".ud-item");
+    if (!b) return;
+    e.preventDefault();
+    if (udItems[+b.dataset.i]) udItems[+b.dataset.i].action();
+  };
+  document.addEventListener("pointerdown", e => {
+    if (urlWrap.classList.contains("open") && !e.target.closest("#url-wrap")) closeUrlBar();
+  });
+
+  $("#nav-back").onclick = () => navigateActive("quill://home");
+  $("#nav-fwd").onclick = () => toast("Forward");
+  $("#nav-rel").onclick = () => toast("Reloaded " + TB[TA].t);
+  $("#bm-star").onclick = () => toast("Bookmarked " + TB[TA].t);
+
+  /* =========================================================================
+     THEME, EDIT MODE, RAIL, DOCK, TABS, MENU & SETTINGS
+     ========================================================================= */
+  function setTheme(v) {
+    ST.theme = v;
+    const l = v === "Light" || (v === "System" && window.matchMedia("(prefers-color-scheme: light)").matches);
+    document.documentElement.dataset.theme = l ? "light" : "dark";
+    $("#lt").checked = l;
+    tint();
+    applyChromeTheme();
+    gridDirty = true;
+  }
+  $("#lt").onchange = e => setTheme(e.target.checked ? "Light" : "Dark");
+
+  function tint() {
+    const l = document.documentElement.dataset.theme === "light";
+    ["--g1", "--g2", "--g3"].forEach((v, k) => {
+      if (l) rt.removeProperty(v);
+      else rt.setProperty(v, SP[S.space][1][k]);
+    });
+  }
+
+  function setEdit(on) {
+    if (on && document.body.classList.contains("on-page")) navigateActive("quill://home");
+    S.edit = on;
+    document.body.classList.toggle("edit", on);
+    const edBtn = $("#rail .ed");
+    if (edBtn) edBtn.classList.toggle("on", on);
+    if (on) {
+      if (document.activeElement) document.activeElement.blur();
+      resizeGridCanvas();
+      gridDirty = true;
+    } else {
+      closePops();
+      litCells.clear();
+      gridDirty = false;
+      gctx.clearRect(0, 0, gridCanvas.width, gridCanvas.height);
+      stage.querySelectorAll(".wg").forEach(x => {
+        delete x.dataset.edge;
+        x.style.cursor = "";
+      });
+    }
+  }
+  $("#done").onclick = () => setEdit(false);
+
+  document.addEventListener("contextmenu", e => {
+    if (document.body.classList.contains("on-page")) return;
+    if (e.target.closest(".wg,.dock,#top,#ep,.pop,#rail,#side,#htabs,#mm,#sm")) return;
+    e.preventDefault();
+    setEdit(!S.edit);
+  });
+
+  const rail = $("#rail");
+  [
+    ["dl", "Downloads"],
+    ["bm", "Bookmarks"],
+    ["ex", "Extensions"],
+    ["hi", "History"],
+    ["st", "Settings"],
+    ["ed", "Edit canvas"]
+  ].forEach(([n, t]) => {
+    const b = document.createElement("button");
+    b.title = t;
+    b.innerHTML = ic(n, 15);
+    if (n === "ed") {
+      b.className = "ed";
+      b.onclick = () => setEdit(!S.edit);
+    } else if (n === "st") {
+      b.onclick = () => openSet();
+    } else {
+      b.onclick = () => toast(t + " opens as a tab");
+    }
+    rail.append(b);
+  });
+
+  function dock() {
+    const d = $("#dock");
+    d.innerHTML = "";
+    d.append(seg(SP.map(s => s[0]), SP[S.space][0], (v, k) => {
+      S.space = k;
+      tint();
+      toast("Switched to " + v);
+    }));
+    const p = document.createElement("button");
+    p.className = "plus";
+    p.textContent = "+";
+    p.title = "New workspace";
+    p.onclick = () => {
+      SP.push(["Space " + (SP.length + 1), SP[0][1]]);
+      S.space = SP.length - 1;
+      dock();
+      tint();
+    };
+    d.append(p);
+  }
+
+  function tabEl(t, i) {
+    const d = document.createElement("div");
+    d.className = "tab" + (i === TA ? " on" : "") + (t.sl ? " sl" : "");
+    d.innerHTML =
+      (t.sl ? '<i class="sd"></i>' : '<i class="fv">' + esc(t.k) + "</i>") +
+      '<span class="tt">' + esc(t.t) + "</span>" +
+      (t.au ? '<button class="spk" title="Mute or unmute">' + ic(t.mu ? "sm" : "sp", 13) + "</button>" : "") +
+      '<button class="cl" title="Close">×</button>';
+    d.onclick = e => {
+      if (e.target.closest(".spk")) {
+        t.mu = !t.mu;
+        tabsRender();
+      } else if (e.target.closest(".cl")) {
+        if (TB.length > 1) {
+          TB.splice(i, 1);
+          TA = Math.min(TA, TB.length - 1);
+          tabsRender();
+          syncActiveView();
+        }
+      } else {
+        t.sl = false;
+        TA = i;
+        tabsRender();
+        syncActiveView();
+      }
+    };
+    return d;
+  }
+
+  function tabsRender() {
+    const s = $("#side");
+    const h = $("#htabs");
+    s.innerHTML =
+      '<div class="sh"><button class="nt"><span>+ New tab</span><small>Ctrl+T</small></button>' +
+      '<button class="pn' + (S.pin ? " on" : "") + '" title="Keep sidebar open">' + ic("pn", 14) + "</button></div>" +
+      '<div class="tlist"></div>';
+    h.innerHTML = "";
+    TB.forEach((t, i) => {
+      $(".tlist", s).append(tabEl(t, i));
+      h.append(tabEl(t, i));
+    });
+    const p = document.createElement("button");
+    p.className = "plus";
+    p.textContent = "+";
+    h.append(p);
+    const nt = () => {
+      TB.push({ t: "Home", k: "H", u: "quill://home" });
+      TA = TB.length - 1;
+      tabsRender();
+      syncActiveView();
+    };
+    p.onclick = nt;
+    $(".nt", s).onclick = nt;
+    $(".pn", s).onclick = () => {
+      S.pin = !S.pin;
+      setLay(S.lay, false);
+      tabsRender();
+    };
+  }
+
+  function setLay(m, announce = false) {
+    S.lay = m;
+    document.body.dataset.tabs = m;
+    rt.setProperty("--ty", m === "h" ? "34px" : "0px");
+    S.x0 = m === "v" && S.pin ? 240 : 0;
+    rt.setProperty("--x0", S.x0 + "px");
+    $("#side").classList.toggle("pin", S.pin);
+    $("#lay").classList.toggle("active", m === "h");
+    if (announce) toast(m === "h" ? "Horizontal tabs" : "Vertical tabs");
+    if (S.ready) {
+      S.w.forEach(render);
+      requestAnimationFrame(resizeGridCanvas);
+    }
+  }
+
+  $("#lay").onclick = () => setLay(S.lay === "v" ? "h" : "v", true);
+
+  const mm = $("#mm");
+  const sm = $("#sm");
+
+  mm.innerHTML =
+    '<button class="mi" data-g="New tab"><span>New tab</span><small>Ctrl+T</small></button>' +
+    '<div class="ms"></div>' +
+    '<button class="mi" data-g="History"><span>History</span><small>Ctrl+H</small></button>' +
+    '<button class="mi" data-g="Bookmarks"><span>Bookmarks</span><small>Ctrl+B</small></button>' +
+    '<button class="mi" data-g="Downloads"><span>Downloads</span><small>Ctrl+J</small></button>' +
+    '<button class="mi" data-g="Extensions"><span>Extensions</span></button>' +
+    '<div class="ms"></div>' +
+    '<div class="zm"><span>Zoom</span><div><button data-z="-1">−</button><b>100%</b><button data-z="1">+</button></div></div>' +
+    '<button class="mi" data-g="Find"><span>Find</span><small>Ctrl+F</small></button>' +
+    '<button class="mi" data-g="Delete browsing data"><span>Delete browsing data</span></button>' +
+    '<div class="ms"></div>' +
+    '<button class="mi" id="oset"><span>Settings</span>' + ic("st", 14) + "</button>";
+
+  mm.onclick = e => {
+    const z = e.target.closest("[data-z]");
+    if (z) {
+      ST.zoom = Math.max(50, Math.min(200, ST.zoom + z.dataset.z * 10));
+      $(".zm b", mm).textContent = ST.zoom + "%";
+      return;
+    }
+    const g = e.target.closest("[data-g]");
+    if (g) {
+      if (g.dataset.g === "New tab") {
+        TB.push({ t: "Home", k: "H", u: "quill://home" });
+        TA = TB.length - 1;
+        tabsRender();
+        syncActiveView();
+      } else {
+        toast(g.dataset.g.startsWith("Delete") ? "Browsing data deleted" : g.dataset.g + " opens as a tab");
+      }
+      mm.classList.remove("open");
+    }
+    if (e.target.closest("#oset")) {
+      mm.classList.remove("open");
+      openSet();
+    }
+  };
+
+  $("#menu").onclick = e => {
+    e.stopPropagation();
+    closePops();
+    mm.classList.toggle("open");
+  };
+  document.addEventListener("pointerdown", e => {
+    if (!e.target.closest("#mm,#menu")) mm.classList.remove("open");
+  });
+
+  const srow = (l, d, c) => {
+    const r = document.createElement("div");
+    r.className = "r";
+    r.innerHTML = "<div><span>" + esc(l) + "</span>" + (d ? "<small>" + esc(d) + "</small>" : "") + "</div>";
+    r.append(c);
+    return r;
+  };
+  const tgc = (v, cb) => {
+    const s = document.createElement("span");
+    s.className = "tg";
+    s.innerHTML = '<input type="checkbox"' + (v ? " checked" : "") + "><i></i>";
+    s.firstChild.onchange = e => cb(e.target.checked);
+    return s;
+  };
+  const rgc = (v, a, b, cb) => {
+    const i = document.createElement("input");
+    i.type = "range";
+    i.min = a;
+    i.max = b;
+    i.value = v;
+    i.oninput = () => cb(+i.value);
+    return i;
+  };
+  const bnc = (t, cb) => {
+    const b = document.createElement("button");
+    b.className = "bn";
+    b.textContent = t;
+    b.onclick = cb;
+    return b;
+  };
+  const kb = t => {
+    const k = document.createElement("span");
+    k.className = "kb";
+    k.textContent = t;
+    return k;
+  };
+
+  const SEC = {
+    Appearance: () => [
+      srow("Theme", "Dark is the default.", seg(["Dark", "Light", "System"], ST.theme, setTheme)),
+      srow("Chrome tint", "Subtle glass tint when searching or browsing.", (() => {
+        const wrap = document.createElement("div");
+        wrap.className = "swatches";
+        CHROME_THEMES.forEach(ct => {
+          const b = document.createElement("button");
+          b.className = "sw" + (ST.chromeTheme === ct.id ? " on" : "");
+          b.title = ct.name;
+          b.style.background = ct.swatch;
+          b.onclick = () => {
+            ST.chromeTheme = ct.id;
+            applyChromeTheme();
+            wrap.querySelectorAll(".sw").forEach(x => x.classList.remove("on"));
+            b.classList.add("on");
+            toast("Chrome tint: " + ct.name);
+          };
+          wrap.append(b);
+        });
+        return wrap;
+      })()),
+      srow("Wallpaper", "Use your own image behind Home.", (() => {
+        const d = document.createElement("div");
+        d.style.cssText = "display:flex;gap:6px";
+        const l = document.createElement("label");
+        l.className = "bn";
+        l.style.cursor = "pointer";
+        l.innerHTML = 'Choose image<input type="file" accept="image/*" hidden>';
+        l.querySelector("input").onchange = e => {
+          const f = e.target.files[0];
+          if (f) wp.style.background = "url(" + URL.createObjectURL(f) + ") center/cover";
+        };
+        d.append(l, bnc("Remove", () => { wp.style.background = ""; }));
+        return d;
+      })()),
+      srow("Blur", "Softens the wallpaper only.", rgc(ST.blur, 0, 80, v => { ST.blur = v; rt.setProperty("--blur", v + "px"); })),
+      srow("Exposure", "Wallpaper brightness.", rgc(ST.exp, 40, 120, v => { ST.exp = v; rt.setProperty("--exp", v / 100); })),
+      srow("Opacity", "Blends the wallpaper into the base.", rgc(ST.wo, 20, 100, v => { ST.wo = v; rt.setProperty("--wo", v / 100); })),
+      srow("Background position", "Pan the wallpaper back to centre.", bnc("Reset", () => { S.px = 0; S.py = 0; S.vx = 0; S.vy = 0; wpos(); toast("Background reset"); }))
+    ],
+    "Tabs & layout": () => [
+      srow("Tab layout", "A sidebar on the left or a strip across the top.", seg(["Vertical", "Horizontal"], S.lay === "v" ? "Vertical" : "Horizontal", v => setLay(v === "Vertical" ? "v" : "h", true))),
+      srow("Keep sidebar open", "Off hides it until you hover the left edge.", tgc(S.pin, v => { S.pin = v; setLay(S.lay, false); tabsRender(); }))
+    ],
+    Performance: () => [
+      srow("Sleep idle tabs", "Frees memory from tabs you are not using.", seg(["5m", "10m", "30m", "Never"], ST.sleep, v => { ST.sleep = v; })),
+      srow("Keep audio tabs awake", "Tabs playing sound never sleep.", tgc(ST.audio, v => { ST.audio = v; }))
+    ],
+    Search: () => [
+      srow("Default search engine", "Used by the address bar and the Home search.", seg(["DuckDuckGo", "Google", "Brave", "Kagi"], ST.eng, v => { ST.eng = v; }))
+    ],
+    Privacy: () => [
+      srow("Block ads and trackers", "Shown as a shield in the address bar.", tgc(ST.block, v => { ST.block = v; })),
+      srow("Browsing data", "History, cookies and cache.", bnc("Delete…", () => toast("Browsing data deleted")))
+    ],
+    Shortcuts: () => [
+      ["New tab", "Ctrl+T"],
+      ["Focus address bar", "Ctrl+L"],
+      ["Toggle sidebar", "Ctrl+\\"],
+      ["Find in page", "Ctrl+F"],
+      ["Reopen closed tab", "Ctrl+Shift+T"]
+    ].map(([a, b]) => srow(a, "", kb(b)))
+  };
+
+  sm.innerHTML = '<div class="sp2"><nav class="sn"><h3>Settings</h3></nav><div class="sb"></div><button class="xb" title="Close">×</button></div>';
+  Object.keys(SEC).forEach(n => {
+    const b = document.createElement("button");
+    b.textContent = n;
+    b.onclick = () => showSet(n);
+    $(".sn", sm).append(b);
+  });
+
+  function showSet(n) {
+    $(".sn", sm).querySelectorAll("button").forEach(b => b.classList.toggle("on", b.textContent === n));
+    const sb = $(".sb", sm);
+    sb.innerHTML = "<h2>" + esc(n) + "</h2>";
+    SEC[n]().forEach(x => sb.append(x));
+  }
+
+  function openSet() {
+    sm.classList.add("open");
+    showSet("Appearance");
+  }
+
+  function closeSet() {
+    sm.classList.remove("open");
+  }
+
+  sm.onpointerdown = e => {
+    if (e.target === sm) closeSet();
+  };
+  $(".xb", sm).onclick = closeSet;
+
+  window.addEventListener("keydown", e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "l") {
+      e.preventDefault();
+      openUrlBar();
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "t") {
+      e.preventDefault();
+      TB.push({ t: "Home", k: "H", u: "quill://home" });
+      TA = TB.length - 1;
+      tabsRender();
+      syncActiveView();
+    } else if ((e.ctrlKey || e.metaKey) && e.key === "\\") {
+      e.preventDefault();
+      if (S.lay === "h") {
+        S.pin = true;
+        setLay("v", true);
+      } else {
+        S.pin = !S.pin;
+        setLay("v", false);
+      }
+      tabsRender();
+    } else if (e.key === "Escape") {
+      closeUrlBar();
+      closeSet();
+      mm.classList.remove("open");
+      closePops();
+      if (S.edit) setEdit(false);
+    }
+  });
+
+  window.addEventListener("resize", () => {
+    resizeGridCanvas();
+    S.w.forEach(render);
+  });
+
+  applyChromeTheme();
+  setLay("h", false);
+  tabsRender();
+  layout();
+  dock();
+  tint();
+  syncActiveView();
+  S.ready = true;
+  resizeGridCanvas();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
