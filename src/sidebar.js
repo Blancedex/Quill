@@ -52,11 +52,11 @@ function fav(url) {
 
 function row(item, opts) {
   const r = el('div', 'row' + (opts.active ? ' active' : '') + (opts.loading ? ' loading' : '') + (opts.asleep ? ' asleep' : ''));
-  if (opts.asleep) r.title = 'Asleep: reloads when you open it';
   r.appendChild(fav(item.url));
   r.appendChild(el('span', 't', item.title || host(item.url)));
+  if (opts.asleep) r.appendChild(el('span', 'sleepdot'));
   const x = el('button', 'x', '×');
-  x.title = opts.closeTitle;
+  x.setAttribute('aria-label', opts.closeTitle);
   x.addEventListener('click', (e) => { e.stopPropagation(); opts.onClose(); });
   r.appendChild(x);
   r.addEventListener('click', opts.onClick);
@@ -77,15 +77,46 @@ function row(item, opts) {
 // mouse is not rebuilt (that reset its hover state and its favicon on every state push).
 function signature() {
   return JSON.stringify([
-    isPeek, S.pinned, S.active_tab, S.current, S.engine, S.sleep_minutes, confirming,
+    isPeek, S.pinned, S.active_tab, S.current, homeActive(), S.engine, S.sleep_minutes, confirming,
     S.tabs.map((t) => [t.id, t.title, t.url, t.loading, t.asleep]),
     S.bookmarks.map((b) => [b.title, b.url]),
     S.spaces.map((s) => [s.name, s.hue, s.count]),
   ]);
 }
 
+function homeActive() {
+  const t = S && S.tabs.find((x) => x.id === S.active_tab);
+  return !t || t.url === 'quill://home';
+}
+
+// Copy of Home's wallpaper, positioned so it lines up with the Home webview (numbers come from Home).
+let WP = null;
+function applyWp(p) {
+  if (!p || typeof p.W !== 'number') return;
+  WP = p;
+  const rt = document.documentElement.style;
+  rt.setProperty('--g1', p.g[0]);
+  rt.setProperty('--g2', p.g[1]);
+  rt.setProperty('--g3', p.g[2]);
+  rt.setProperty('--st', p.st);
+  rt.setProperty('--st3', p.st3);
+  rt.setProperty('--wo', p.wo);
+  document.documentElement.dataset.theme = p.light ? 'light' : 'dark';
+  const c = $('wpc');
+  // This webview starts at the same height as Home, so only the horizontal offset differs.
+  c.style.left = (p.hx - 0.2 * p.W) + 'px';
+  c.style.top = (-0.2 * p.H) + 'px';
+  c.style.width = (1.4 * p.W) + 'px';
+  c.style.height = (1.4 * p.H) + 'px';
+  c.style.transform = 'translate3d(' + p.px + 'px,' + p.py + 'px,0)';
+  $('expc').style.background = p.exp;
+}
+
 function render() {
   if (!S) return;
+  document.body.classList.toggle('home', homeActive());
+  document.body.classList.toggle('page', !homeActive());
+  $('pin').classList.toggle('on', !!S.pinned);
   const sig = signature();
   if (sig === lastSig) return;
   lastSig = sig;
@@ -123,6 +154,7 @@ function btn(text, onClick, cls) {
 }
 
 $('new').addEventListener('click', () => invoke('cmd_new_tab'));
+$('pin').addEventListener('click', () => invoke('cmd_toggle_sidebar'));
 
 // Auto-hide: hovering the edge strip slides a second sidebar over the page.
 if (isPeek) {
@@ -139,3 +171,5 @@ if (isPeek) {
 
 invoke('get_state').then((s) => { S = s; render(); });
 T.event.listen('state', (e) => { S = e.payload; render(); });
+invoke('cmd_wp_get').then(applyWp);
+T.event.listen('wp', (e) => applyWp(e.payload));

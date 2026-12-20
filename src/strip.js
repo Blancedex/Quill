@@ -4,7 +4,15 @@ const T = window.__TAURI__;
 const invoke = (cmd, args) => T.core.invoke(cmd, args || {});
 const $ = (id) => document.getElementById(id);
 const HOME = 'quill://home';
+const ENGINES = { duckduckgo: 'DuckDuckGo', google: 'Google', brave: 'Brave', kagi: 'Kagi' };
 let S = null;
+let open = false;
+let items = [];
+let sel = 0;
+let seq = 0;
+let dirty = false;
+let closeT = 0;
+const rt = document.documentElement.style;
 
 function shown(url) {
   if (url === HOME) return HOME;
@@ -16,17 +24,17 @@ function shown(url) {
     return url;
   }
 }
-
 function letter(t) {
   if (t.url === HOME) return 'H';
   try { return (new URL(t.url).hostname.replace(/^www\./, '')[0] || '·').toUpperCase(); } catch (_) { return '·'; }
 }
+const activeTab = () => (S ? S.tabs.find((x) => x.id === S.active_tab) : null);
 
 function chip(t, active) {
   const c = document.createElement('div');
   c.className = 'chip' + (active ? ' active' : '') + (t.asleep ? ' asleep' : '') + (t.loading ? ' loading' : '');
   const title = t.url === HOME ? 'Home' : (t.title || shown(t.url));
-  c.title = title;
+  c.setAttribute('aria-label', title);
   const f = document.createElement('span');
   f.className = 'fav';
   f.textContent = letter(t);
@@ -35,10 +43,12 @@ function chip(t, active) {
   n.textContent = title;
   const x = document.createElement('button');
   x.className = 'x';
-  x.title = 'Close tab';
+  x.setAttribute('aria-label', 'Close tab');
   x.textContent = '×';
   x.addEventListener('click', (e) => { e.stopPropagation(); invoke('cmd_close_tab', { id: t.id }); });
-  c.append(f, n, x);
+  c.append(f, n);
+  if (t.asleep) { const d = document.createElement('span'); d.className = 'sleepdot'; c.append(d); }
+  c.append(x);
   c.addEventListener('click', () => invoke('cmd_activate_tab', { id: t.id }));
   // Middle-click closes a tab; mousedown is cancelled so Windows does not start auto-scroll.
   c.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
@@ -54,29 +64,127 @@ function render() {
   if (!S) return;
   const horizontal = S.layout === 'horizontal';
   document.body.classList.toggle('h', horizontal);
-  // The window buttons live in the tab row when there is one, otherwise in the navigation row.
+  // The window buttons live in the tab row when there is one, otherwise in the toolbar row.
   const dest = $(horizontal ? 'win1' : 'win2');
   if ($('win').parentNode !== dest) dest.appendChild($('win'));
+  if (horizontal) $('tabs').replaceChildren(...S.tabs.map((t) => chip(t, t.id === S.active_tab)));
 
-  if (horizontal) {
-    $('tabs').replaceChildren(...S.tabs.map((t) => chip(t, t.id === S.active_tab)));
-  }
-
-  const t = S.tabs.find((x) => x.id === S.active_tab);
-  const home = !!t && t.url === HOME;
-  $('urltext').textContent = t ? shown(t.url) : '';
+  const t = activeTab();
+  const home = !t || t.url === HOME;
+  document.body.classList.toggle('home', home);
+  document.body.classList.toggle('page', !home);
+  if (!open) $('urltext').textContent = t ? shown(t.url) : '';
   $('star').classList.toggle('on', !!S.bookmarked);
-  $('star').disabled = home || !t;
-  $('back').disabled = home || !t;
-  $('forward').disabled = home || !t;
-  $('reload').disabled = home || !t;
+  $('star').disabled = home;
+  $('back').disabled = home;
+  $('forward').disabled = home;
+  $('reload').disabled = home;
+  $('lay').setAttribute('d', horizontal ? 'M3.5 10h17' : 'M9 5v14');
+  // The wallpaper copy only follows Home's geometry; it needs the new layout numbers.
+  if (WP) applyWp(WP);
 }
+
+// ---------- wallpaper copy (numbers come from Home through Rust) ----------
+let WP = null;
+function applyWp(p) {
+  if (!p || typeof p.W !== 'number') return;
+  WP = p;
+  rt.setProperty('--g1', p.g[0]);
+  rt.setProperty('--g2', p.g[1]);
+  rt.setProperty('--g3', p.g[2]);
+  rt.setProperty('--st', p.st);
+  rt.setProperty('--st3', p.st3);
+  rt.setProperty('--wo', p.wo);
+  document.documentElement.dataset.theme = p.light ? 'light' : 'dark';
+  const c = $('wpc');
+  c.style.left = (p.hx - 0.2 * p.W) + 'px';
+  c.style.top = (p.hy - 0.2 * p.H) + 'px';
+  c.style.width = (1.4 * p.W) + 'px';
+  c.style.height = (1.4 * p.H) + 'px';
+  c.style.transform = 'translate3d(' + p.px + 'px,' + p.py + 'px,0)';
+  $('expc').style.background = p.exp;
+}
+
+// ---------- address bar: the pill turns into the input, suggestions open in a popup window ----------
+const isUrl = (v) => /^[a-z][a-z0-9+.-]*:\/\//i.test(v) || (/^[^\s]+\.[^\s]{2,}$/.test(v) && !/\s/.test(v));
+function rows() {
+  const v = $('urlin').value.trim();
+  const r = [];
+  if (v) r.push({ typed: true, text: v, label: isUrl(v) ? 'Go' : 'Search' });
+  return r.concat(items.map((i) => ({ title: i.title, url: i.url, tab_id: i.tab_id == null ? null : i.tab_id, tag: i.kind === 'tab' ? 'Open tab' : i.kind === 'bookmark' ? 'Bookmark' : 'History' })));
+}
+function hint() {
+  const v = $('urlin').value.trim();
+  $('hint').textContent = (v && isUrl(v) ? 'Go' : (S && ENGINES[S.engine]) || 'Search') + ' · Enter';
+}
+function pushSuggest() {
+  const r = rows();
+  if (!open || !r.length) { invoke('cmd_suggest_hide'); return; }
+  const w = Math.max(300, Math.min(900, innerWidth - 600));
+  const x = (innerWidth - w) / 2;
+  const y = (document.body.classList.contains('h') ? 34 : 0) + 34 + 4;
+  invoke('cmd_suggest', { payload: { rows: r, sel }, x, y, w, h: r.length * 32 + 12 });
+}
+async function query() {
+  const my = ++seq;
+  let res = [];
+  try { res = await invoke('palette_query', { q: dirty ? $('urlin').value : '' }); } catch (_) {}
+  if (my !== seq || !open) return;
+  items = res.slice(0, 5);
+  if (sel >= rows().length) sel = 0;
+  pushSuggest();
+}
+function openBar() {
+  const t = activeTab();
+  if (open || !S || !t) return;
+  open = true;
+  document.body.classList.add('open');
+  const v = $('urlin');
+  v.value = t.url === HOME ? '' : t.url;
+  dirty = false;
+  sel = 0;
+  items = [];
+  hint();
+  v.focus();
+  v.select();
+  query();
+}
+function closeBar() {
+  if (!open) return;
+  open = false;
+  clearTimeout(closeT);
+  seq++;
+  document.body.classList.remove('open');
+  items = [];
+  invoke('cmd_suggest_hide');
+  render();
+}
+function choose(r) {
+  if (!r) return;
+  const v = $('urlin').value;
+  closeBar();
+  if (r.typed) invoke('palette_submit', { input: v, mode: 'current' });
+  else invoke('palette_open', { url: r.url, tabId: r.tab_id == null ? null : r.tab_id, mode: 'current' });
+}
+$('urlin').addEventListener('input', () => { dirty = true; sel = 0; hint(); query(); });
+$('urlin').addEventListener('keydown', (e) => {
+  const r = rows();
+  if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(sel + 1, r.length - 1); pushSuggest(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(sel - 1, 0); pushSuggest(); }
+  else if (e.key === 'Enter') { e.preventDefault(); choose(r[sel] || r[0]); }
+  else if (e.key === 'Escape') { e.preventDefault(); closeBar(); }
+});
+// Clicking a suggestion moves focus to the popup first, so closing waits a moment.
+$('urlin').addEventListener('blur', () => { clearTimeout(closeT); closeT = setTimeout(closeBar, 300); });
+$('urlin').addEventListener('focus', () => clearTimeout(closeT));
+$('pill').addEventListener('click', openBar);
+T.event.listen('urlbar', () => openBar());
 
 $('back').addEventListener('click', () => invoke('cmd_back'));
 $('forward').addEventListener('click', () => invoke('cmd_forward'));
 $('reload').addEventListener('click', () => invoke('cmd_reload'));
 $('star').addEventListener('click', () => invoke('cmd_toggle_bookmark'));
-$('pill').addEventListener('click', () => invoke('cmd_open_location'));
+$('layout').addEventListener('click', () => invoke('cmd_set_layout', { name: S && S.layout === 'horizontal' ? 'vertical' : 'horizontal' }));
 $('menu').addEventListener('click', () => invoke('cmd_open_menu'));
 $('newtab').addEventListener('click', () => invoke('cmd_new_tab'));
 $('wmin').addEventListener('click', () => invoke('cmd_win_min'));
@@ -86,7 +194,7 @@ $('wclose').addEventListener('click', () => invoke('cmd_win_close'));
 // Drag the window by any empty part of the strip; double-click toggles maximize.
 // A double-click has to be caught on the second mousedown: a native drag swallows the click.
 $('strip').addEventListener('mousedown', (e) => {
-  if (e.button !== 0 || e.target.closest('button, .rz, .chip')) return;
+  if (e.button !== 0 || e.target.closest('button, input, #pillbox, .rz, .chip')) return;
   if (e.detail === 2) invoke('cmd_win_max');
   else invoke('cmd_win_drag');
 });
@@ -102,14 +210,22 @@ document.querySelectorAll('.rz').forEach((g) => {
 
 // The maximize button shows a different icon while the window is maximized.
 async function syncMax() {
-  try {
-    document.body.classList.toggle('max', await invoke('cmd_win_is_max'));
-  } catch (_) {}
+  try { document.body.classList.toggle('max', await invoke('cmd_win_is_max')); } catch (_) {}
 }
-addEventListener('resize', syncMax);
+addEventListener('resize', () => { syncMax(); if (open) pushSuggest(); });
 
-invoke('get_state').then((s) => { S = s; render(); });
-T.event.listen('state', (e) => { S = e.payload; render(); });
+function onState(s) {
+  const was = activeTab();
+  S = s;
+  const now = activeTab();
+  // The address was used (or the tab changed): the bar is done.
+  if (open && (!was || !now || was.id !== now.id || was.url !== now.url)) closeBar();
+  render();
+}
+invoke('get_state').then(onState);
+T.event.listen('state', (e) => onState(e.payload));
+invoke('cmd_wp_get').then(applyWp);
+T.event.listen('wp', (e) => applyWp(e.payload));
 syncMax();
 
 // Focus mode: the strip only shows while the mouse is at the top edge; leaving it hides it again.

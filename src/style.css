@@ -1,61 +1,71 @@
+/* Sidebar (and the old command bar), ported from the mockup. On Home the sidebar draws a copy of
+   Home's wallpaper (#wpc, positioned by sidebar.js) under a translucent panel; on a page it is solid. */
 :root {
-  --bg: #1c1c1e; --fg: #ececec; --dim: #8e8e93; --hover: #2a2a2d; --active: #36363a;
-  --line: #2e2e31; --accent: #ececec;
+  --chrome: #181716; --base: #11100f; --bg: #181716; --fg: #f1eeea; --mut: rgba(241, 238, 234, .56); --dim: rgba(241, 238, 234, .30);
+  --line: rgba(255, 255, 255, .08); --hov: rgba(255, 255, 255, .08); --tab: rgba(255, 255, 255, .11);
+  --panel: #1b1a19; --active: rgba(255, 255, 255, .11); --accent: #f4f2ef; --ink: #0d0c0b;
+  --g1: #4b453e; --g2: #38332e; --g3: #2a2623;
   color-scheme: dark;
 }
+:root[data-theme="light"] {
+  --chrome: #ece4d9; --base: #eadfd2; --bg: #ece4d9; --fg: #1d1a17; --mut: rgba(29, 26, 23, .62); --dim: rgba(29, 26, 23, .36);
+  --line: rgba(29, 26, 23, .10); --hov: rgba(29, 26, 23, .07); --tab: rgba(29, 26, 23, .10);
+  --panel: #f6f1ea; --active: rgba(29, 26, 23, .10); --accent: #1d1a17; --ink: #f6f1ea;
+  --g1: #ebc3a5; --g2: #dcb9a0; --g3: #d2c5b6;
+  color-scheme: light;
+}
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { height: 100%; background: var(--bg); color: var(--fg);
-  font: 13px/1.3 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+html, body { height: 100%; background: var(--chrome); color: var(--fg);
+  font: 12.5px/1.3 "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, sans-serif;
   -webkit-user-select: none; user-select: none; overflow: hidden; cursor: default; }
+body.home { background: var(--base); }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 input, select { font: inherit; color: inherit; }
 .hidden { display: none !important; }
 
+#wpc { position: fixed; z-index: 0; display: none; will-change: transform; opacity: var(--wo, 1);
+  background:
+    radial-gradient(45% 40% at 68% 28%, var(--g1), transparent var(--st, 72%)),
+    radial-gradient(50% 45% at 24% 76%, var(--g2), transparent var(--st, 72%)),
+    radial-gradient(35% 35% at 54% 52%, var(--g3), transparent var(--st3, 75%)),
+    var(--base); }
+#expc { position: fixed; inset: 0; z-index: 0; display: none; pointer-events: none; }
+body.home #wpc, body.home #expc { display: block; }
+
 /* ---- sidebar ---- */
-.panel { display: flex; flex-direction: column; height: 100%; padding: 8px 8px 8px; border-right: 1px solid var(--line); }
+.panel { position: relative; z-index: 1; display: flex; flex-direction: column; height: 100%; padding: 8px 10px; border-right: 1px solid var(--line); background: var(--chrome); }
+body.home .panel { background: color-mix(in srgb, var(--panel) 62%, transparent); }
 body.collapsed .panel { display: none; }
-body.collapsed { background: transparent; }
 body.peek .panel { box-shadow: 4px 0 24px rgba(0, 0, 0, .25); }
-.drag { height: 12px; flex: none; }
-.bar { display: flex; align-items: center; gap: 2px; margin-bottom: 6px; }
-.bar .grow { flex: 1; }
-.icon { width: 30px; height: 30px; border-radius: 7px; color: var(--fg); opacity: .65; font-size: 20px; line-height: 1; }
-.icon:hover { background: var(--hover); opacity: 1; }
-.icon.on { color: var(--accent); opacity: 1; }
-.row { position: relative; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-radius: 8px; flex: none; }
-.row:hover { background: var(--hover); }
-.row.active { background: var(--active); }
-.row .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.head { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; flex: none; }
+.row { position: relative; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 6px 0 10px; border-radius: 9px; flex: none; color: var(--mut); }
+.row:hover { background: var(--hov); color: var(--fg); }
+.row.active { background: var(--hov); color: var(--fg); }
+body.page .row.active { background: var(--tab); }
+.row .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 /* The close button floats over the end of the row, so showing it never reflows the title. */
-.row .x { display: none; position: absolute; right: 6px; top: 6px; width: 20px; height: 20px; border-radius: 5px; color: var(--dim); background: var(--hover); }
-.row.active .x { background: var(--active); }
+.row .x { display: none; position: absolute; right: 5px; top: 5px; width: 20px; height: 20px; border-radius: 5px; color: var(--mut); }
 .row:hover .x { display: block; }
-.row .x:hover, .row.active .x:hover { background: var(--line); color: var(--fg); }
-.fav { width: 16px; height: 16px; flex: none; border-radius: 4px; display: grid; place-items: center;
-  font-size: 10px; font-weight: 600; color: var(--bg); background: var(--dim); overflow: hidden; }
+.row .x:hover { background: var(--hov); color: var(--fg); }
+.fav { width: 16px; height: 16px; flex: none; border-radius: 5px; display: grid; place-items: center;
+  font-size: 9px; font-weight: 600; color: var(--ink); background: var(--mut); overflow: hidden; }
 .fav img { width: 16px; height: 16px; }
 .row.loading .fav { opacity: .45; }
-.row.asleep .t, .row.asleep .fav { opacity: .5; }
-.new { color: var(--dim); }
+.row.asleep { opacity: .45; }
+.sleepdot { width: 7px; height: 7px; flex: none; border-radius: 50%; border: 1.3px solid var(--mut); margin-right: 20px; }
+.row.new { flex: 1; height: 32px; }
+.new .plus { width: 16px; text-align: center; font-size: 16px; line-height: 1; }
 .new kbd { font: 11px inherit; color: var(--dim); margin-left: auto; }
-.list { flex: 1; overflow-y: auto; min-height: 0; }
+.pin { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; color: var(--mut); flex: none; }
+.pin:hover { background: var(--hov); color: var(--fg); }
+.pin.on { background: var(--active); color: var(--fg); }
+.pin svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.list { flex: 1; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 2px; }
 .list::-webkit-scrollbar { width: 0; }
 .label { margin: 12px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); }
-.foot { display: flex; align-items: center; gap: 8px; padding: 8px 4px 0; border-top: 1px solid var(--line); flex: none; }
-.dots { display: flex; gap: 7px; flex: 1; align-items: center; }
-/* Space dots stay neutral: the colour is drawn from the hue but shown in greyscale. */
-.dot { width: 10px; height: 10px; border-radius: 50%; opacity: .45; padding: 0; filter: grayscale(1); }
-.dot.cur { opacity: 1; box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px currentColor; }
-.dot.add { background: none; border: 1px dashed var(--dim); opacity: 1; }
-.settings { padding: 10px 4px 2px; display: flex; flex-direction: column; gap: 8px; flex: none; }
-.settings label { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--dim); }
-.settings input, .settings select { background: var(--hover); border: 0; border-radius: 6px; padding: 4px 6px; width: 120px; -webkit-user-select: text; user-select: text; }
-.settings .btn { text-align: left; padding: 5px 6px; border-radius: 6px; background: var(--hover); }
-.settings .btn:hover { background: var(--active); }
-.settings .danger { color: #e5484d; }
 
-/* ---- command bar ---- */
-body.palette { background: var(--bg); border: 1px solid var(--line); }
+/* ---- command bar (kept for now: the address pill in the strip replaces it) ---- */
+body.palette { background: var(--chrome); border: 1px solid var(--line); }
 .pal { display: flex; flex-direction: column; height: 100%; }
 .pal input { width: 100%; padding: 16px 18px; font-size: 18px; background: none; border: 0; outline: 0; border-bottom: 1px solid var(--line); -webkit-user-select: text; user-select: text; }
 .pal .results { flex: 1; overflow-y: auto; padding: 6px; }
