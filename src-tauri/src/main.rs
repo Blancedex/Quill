@@ -61,6 +61,7 @@ fn main() {
             browser::cmd_zoom,
             browser::cmd_set_layout,
             browser::cmd_focus,
+            browser::cmd_focus_peek,
             browser::home_history,
             browser::cmd_home_patch,
         ])
