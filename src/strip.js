@@ -111,3 +111,6 @@ addEventListener('resize', syncMax);
 invoke('get_state').then((s) => { S = s; render(); });
 T.event.listen('state', (e) => { S = e.payload; render(); });
 syncMax();
+
+// Focus mode: the strip only shows while the mouse is at the top edge; leaving it hides it again.
+document.documentElement.addEventListener('mouseleave', () => { invoke('cmd_focus_peek', { on: false }); });
