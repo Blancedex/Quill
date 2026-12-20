@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quill — a minimal, light browser for Windows</title>
+<meta name="description" content="Quill is a minimal, light browser for Windows, made with Tauri 2. Auto-hiding vertical tabs, a command bar, spaces and sleeping tabs. No telemetry.">
+<meta name="theme-color" content="#0d0c0b">
+<meta property="og:title" content="Quill — a minimal, light browser for Windows">
+<meta property="og:description" content="Auto-hiding vertical tabs, a command bar, spaces and sleeping tabs. Made with Tauri 2. No telemetry.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23f4f2ef'/%3E%3Ctext x='16' y='23' font-family='Segoe UI,Arial' font-size='20' font-weight='700' text-anchor='middle' fill='%230d0c0b'%3EQ%3C/text%3E%3C/svg%3E">
+<script>document.documentElement.classList.add('js')</script>
+<style>
+:root{--bg:#0d0c0b;--base:#11100f;--fg:#f1eeea;--mut:rgba(241,238,234,.62);--line:rgba(255,255,255,.08);--panel:#1b1a19;--hov:rgba(255,255,255,.08);--acc:#f4f2ef;--ink:#0d0c0b;--ease:cubic-bezier(.16,1,.3,1)}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--base);color:var(--fg);font:14px/1.4 "Segoe UI Variable Text","Segoe UI",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+section[id],header[id]{scroll-margin-top:72px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 28px;position:relative}
+
+/* wallpaper (spec: three radial gradients over base) */
+.wp{position:absolute;left:0;right:0;top:0;height:1400px;z-index:0;pointer-events:none;background:radial-gradient(45% 40% at 68% 22%,#4b453e,transparent 72%),radial-gradient(50% 45% at 22% 40%,#38332e,transparent 72%),radial-gradient(35% 35% at 54% 30%,#2a2623,transparent 75%);-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
+.page{position:relative;z-index:1}
+
+/* nav */
+nav{position:fixed;top:0;left:0;right:0;z-index:50;height:56px;background:rgba(13,12,11,.55);border-bottom:1px solid transparent;transition:background .4s ease,border-color .4s ease}
+nav.solid{background:rgba(13,12,11,.82);border-color:var(--line);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+nav .wrap{height:100%;display:flex;align-items:center;justify-content:space-between}
+.logo{font-size:12px;font-weight:600;letter-spacing:.2em;color:rgba(241,238,234,.85)}
+.nl{font-size:13px;color:rgba(241,238,234,.72);padding:8px 12px;border-radius:9px;transition:background .2s,color .2s}
+.nl:hover{background:var(--hov);color:var(--fg)}
+.nav-links{display:flex;gap:2px;align-items:center}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 24px;border-radius:99px;font-size:14px;font-weight:600;transition:transform .35s var(--ease),background .2s}
+.btn:hover{transform:translateY(-2px)}
+.pri{background:var(--acc);color:var(--ink)}.pri:hover{background:#fff}
+.gho{background:var(--hov);border:1px solid var(--line)}.gho:hover{background:rgba(255,255,255,.13)}
+
+/* hero */
+header.hero{padding:152px 0 64px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:24px}
+.pill{font-size:12px;padding:6px 14px;border-radius:99px;background:var(--hov);border:1px solid var(--line);color:rgba(241,238,234,.72)}
+h1{margin:0;max-width:820px;font-size:clamp(40px,7vw,76px);line-height:1.03;font-weight:500;letter-spacing:-.04em}
+h2{margin:0 0 12px;font-size:clamp(30px,4.4vw,48px);line-height:1.06;font-weight:500;letter-spacing:-.035em}
+.lead{margin:0;max-width:580px;font-size:clamp(16px,2vw,19px);line-height:1.55;color:var(--mut)}
+.fine{margin:0;font-size:12.5px;color:rgba(241,238,234,.56)}
+.row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+
+/* mockup frame */
+.demo{padding:24px 0 0}
+.frame{position:relative;height:min(78vh,680px);min-height:520px;border-radius:26px;overflow:hidden;border:1px solid var(--line);background:var(--base);box-shadow:0 40px 90px rgba(0,0,0,.5)}
+.frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:var(--base)}
+.hints{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:20px 0 0}
+.hints span{font-size:12.5px;padding:7px 13px;border-radius:99px;background:var(--hov);border:1px solid var(--line);color:rgba(241,238,234,.78)}
+.demo-note{margin:14px 0 0;text-align:center;font-size:12.5px;color:rgba(241,238,234,.56)}
+.demo-note a{color:rgba(241,238,234,.85);text-decoration:underline;text-underline-offset:3px}
+
+/* sections */
+section{padding:128px 0 0}
+.intro{margin:0 0 44px;max-width:560px;font-size:17px;line-height:1.55;color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px}
+.card{background:rgba(27,26,25,.82);border:1px solid var(--line);border-radius:22px;padding:28px;transition:transform .5s var(--ease),border-color .3s}
+.card:hover{transform:translateY(-4px);border-color:rgba(255,255,255,.16)}
+.ic{width:38px;height:38px;border-radius:12px;background:var(--hov);display:flex;align-items:center;justify-content:center;margin-bottom:18px}
+.card h3{margin:0 0 8px;font-size:18px;font-weight:600;letter-spacing:-.01em}
+.card p{margin:0;font-size:14.5px;line-height:1.55;color:var(--mut)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:56px;align-items:start}
+.sc{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);font-size:14.5px;color:rgba(241,238,234,.82)}
+.sc:last-child{border:0}
+kbd{font:600 12px/1 "Segoe UI Variable Text","Segoe UI",Inter,system-ui,sans-serif;background:rgba(255,255,255,.09);border:1px solid var(--line);border-radius:7px;padding:6px 9px;color:var(--fg);white-space:nowrap}
+.get{background:rgba(27,26,25,.82);border:1px solid var(--line);border-radius:28px;padding:clamp(26px,5vw,60px)}
+pre{margin:0;padding:18px 20px;border-radius:14px;background:var(--bg);border:1px solid var(--line);font:13px/1.7 Consolas,"Cascadia Mono",monospace;color:rgba(241,238,234,.85);overflow-x:auto}
+footer{padding:96px 0 56px}
+footer .wrap{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;font-size:13px;color:rgba(241,238,234,.56)}
+footer a:hover{color:var(--fg)}
+
+/* Apple-style fade-up on scroll */
+.js [data-reveal]{opacity:0;transform:translate3d(0,40px,0);transition:opacity 1.1s var(--ease) var(--d,0s),transform 1.1s var(--ease) var(--d,0s);will-change:opacity,transform}
+.js [data-reveal="scale"]{transform:translate3d(0,56px,0) scale(.955)}
+.js [data-reveal].in{opacity:1;transform:none}
+
+@media (max-width:760px){.nav-links .nl{display:none}.nav-links .nl.keep{display:block}section{padding-top:88px}.frame{min-height:480px}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.js [data-reveal]{opacity:1;transform:none;transition:none}.btn,.card{transition:none}}
+</style>
+</head>
+<body>
+<nav id="nav">
+  <div class="wrap">
+    <a class="logo" href="#top">QUILL</a>
+    <div class="nav-links">
+      <a class="nl" href="#try">Try it</a>
+      <a class="nl" href="#features">Features</a>
+      <a class="nl" href="#shortcuts">Shortcuts</a>
+      <a class="nl keep" href="https://github.com/Blancedex/Quill">GitHub</a>
+    </div>
+  </div>
+</nav>
+
+<div class="wp" aria-hidden="true"></div>
+
+<main class="page">
+<div class="wrap">
+
+<header class="hero" id="top">
+  <span class="pill" data-reveal>Early release · Windows 10 &amp; 11 · MIT licensed</span>
+  <h1 data-reveal style="--d:.08s">A quiet browser that stays out of your way.</h1>
+  <p class="lead" data-reveal style="--d:.16s">Quill is a minimal, light browser for Windows, made with Tauri 2. It runs on WebView2, so the app itself is only a few MB.</p>
+  <div class="row" data-reveal style="--d:.24s">
+    <a class="btn pri" href="https://github.com/Blancedex/Quill/releases"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Download for Windows</a>
+    <a class="btn gho" href="https://github.com/Blancedex/Quill">View on GitHub</a>
+  </div>
+  <p class="fine" data-reveal style="--d:.32s">Installers are not code-signed. If SmartScreen warns, choose <b style="font-weight:600">More info</b>, then <b style="font-weight:600">Run anyway</b>.</p>
+</header>
+
+<section class="demo" id="try" style="padding-top:24px">
+  <div class="frame" data-reveal="scale">
+    <iframe src="mockup.html" title="Interactive Quill home screen" loading="lazy"></iframe>
+  </div>
+  <div class="hints" data-stagger>
+    <span>Click the address pill</span>
+    <span>Right-click the background to edit widgets</span>
+    <span>Drag the wallpaper</span>
+    <span>Open the menu for Settings</span>
+  </div>
+  <p class="demo-note" data-reveal>This is the interactive design mockup. <a href="mockup.html">Open it full screen</a></p>
+</section>
+
+<section id="features">
+  <h2 data-reveal>Everything you need, nothing you don’t.</h2>
+  <p class="intro" data-reveal style="--d:.08s">No menu bar, no telemetry, no clutter. Just tabs, a command bar and spaces.</p>
+  <div class="grid" data-stagger>
+    <div class="card"><div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f1eeea" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></div><h3>Auto-hiding tab sidebar</h3><p>Vertical tabs that stay hidden until you hover the left edge. Press Ctrl+\ to pin or hide it.</p></div>
+    <div class="card"><div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f1eeea" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4-4"/></svg></div><h3>One command bar</h3><p>Open a new tab or edit the address, then search the open tabs of the current space, bookmarks and history.</p></div>
+    <div class="card"><div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f1eeea" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></div><h3>Spaces</h3><p>Separate tab groups with isolated cookies and storage, one WebView2 profile each.</p></div>
+    <div class="card"><div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f1eeea" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/></svg></div><h3>Sleeping tabs</h3><p>Tabs load lazily, and background tabs sleep after 10 idle minutes (configurable) to free memory.</p></div>
+    <div class="card"><div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f1eeea" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.8-4.4 4.2 1.1 6.1L12 16.8 6.5 19.7l1.1-6.1L3.2 9.4l6.1-.8z"/></svg></div><h3>Bookmarks and history</h3><p>Bookmark with Ctrl+D. Everything is stored locally as JSON in the app data folder.</p></div>
+    <div class="card"><div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f1eeea" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/></svg></div><h3>Private by default</h3><p>Best-effort ad and tracker blocking at the JavaScript level. No telemetry.</p></div>
+  </div>
+</section>
+
+<section id="shortcuts">
+  <div class="two">
+    <div>
+      <h2 data-reveal>Keyboard first.</h2>
+      <p class="intro" data-reveal style="--d:.08s;margin:0">There is no menu bar. Shortcuts are registered only while Quill is focused, because WebView2 swallows keys when a page has focus.</p>
+    </div>
+    <div data-stagger data-step=".06">
+      <div class="sc"><span>New tab</span><kbd>Ctrl+T</kbd></div>
+      <div class="sc"><span>Edit address</span><kbd>Ctrl+L</kbd></div>
+      <div class="sc"><span>Close tab</span><kbd>Ctrl+W</kbd></div>
+      <div class="sc"><span>Bookmark page</span><kbd>Ctrl+D</kbd></div>
+      <div class="sc"><span>Reload</span><kbd>Ctrl+R</kbd></div>
+      <div class="sc"><span>Back / forward</span><kbd>Ctrl+[ / ]</kbd></div>
+      <div class="sc"><span>Toggle sidebar</span><kbd>Ctrl+\</kbd></div>
+      <div class="sc"><span>Previous / next tab</span><kbd>Ctrl+Alt+←/→</kbd></div>
+      <div class="sc"><span>Previous / next space</span><kbd>Ctrl+Alt+↑/↓</kbd></div>
+      <div class="sc"><span>Zoom in / out / reset</span><kbd>Ctrl+= / - / 0</kbd></div>
+    </div>
+  </div>
+</section>
+
+<section id="get">
+  <div class="get" data-reveal="scale">
+    <h2>Get Quill</h2>
+    <p class="intro" style="margin-bottom:28px">Requires Windows 10 or 11 with the WebView2 runtime, which is already included in Windows 11. Quill is early and has had little real-world testing, so open an issue if something breaks.</p>
+    <div class="row" style="justify-content:flex-start;margin-bottom:36px">
+      <a class="btn pri" href="https://github.com/Blancedex/Quill/releases">Latest release</a>
+      <a class="btn gho" href="https://github.com/Blancedex/Quill/issues">Report an issue</a>
+    </div>
+    <p class="fine" style="margin-bottom:10px">Or build from source (Rust, Node 18+, Python 3, VS Build Tools)</p>
+<pre>git clone https://github.com/Blancedex/Quill
+cd Quill
+npm install
+python tools/make_icon.py
+npm run icons
+npm run build</pre>
+  </div>
+</section>
+
+</div>
+</main>
+
+<footer>
+  <div class="wrap" data-reveal>
+    <span class="logo">QUILL</span>
+    <span>MIT licensed · Made with Tauri 2</span>
+    <a href="https://github.com/Blancedex/Quill">github.com/Blancedex/Quill</a>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var nav = document.getElementById('nav');
+  function onScroll() { nav.classList.toggle('solid', window.scrollY > 24); }
+  onScroll();
+  window.addEventListener('scroll', onScroll, { passive: true });
+
+  // Stagger the children of any [data-stagger] container.
+  document.querySelectorAll('[data-stagger]').forEach(function (g) {
+    var step = parseFloat(g.getAttribute('data-step')) || 0.09;
+    Array.prototype.forEach.call(g.children, function (c, i) {
+      c.setAttribute('data-reveal', '');
+      c.style.setProperty('--d', (i * step).toFixed(2) + 's');
+    });
+  });
+
+  var els = document.querySelectorAll('[data-reveal]');
+  if (!('IntersectionObserver' in window)) {
+    els.forEach(function (el) { el.classList.add('in'); });
+    return;
+  }
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+    });
+  }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+  els.forEach(function (el) { io.observe(el); });
+})();
+</script>
+</body>
+</html>
