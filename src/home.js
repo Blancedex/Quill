@@ -40,13 +40,14 @@
   const ENGINES = ['duckduckgo', 'google', 'brave', 'kagi'];
   const ENG_LABEL = { duckduckgo: 'DDG', google: 'Google', brave: 'Brave', kagi: 'Kagi' };
   // Home's top edge in window coordinates (strip, plus the tab row in the horizontal layout).
-  // These mirror STRIP_H / TABS_H in model.rs; update them when the chrome changes (batch 2).
+  // These mirror STRIP_H / TABS_H in model.rs and browser.rs; update them when the chrome changes.
   const TOP_V = 40;
-  const TOP_H = 76;
+  const TOP_H = 74;
 
   let H = { settings: { blur: 40, exposure: 1, opacity: 1, pan_x: 0, pan_y: 0, clock_24h: true }, sleeping: 0, freed_mb: 0, engine: 'duckduckgo' };
   let ST = null; // latest state snapshot pushed from Rust
   let TOP = TOP_V;
+  let SIDE = 0; // width of the sidebar webview left of Home
   let TK = []; // quick tasks, shared by every tasks widget: { t, d }
   let PAD = '';
   let light = false;
@@ -156,7 +157,24 @@
     x: Math.max(-innerWidth * 0.18, Math.min(innerWidth * 0.18, x)),
     y: Math.max(-innerHeight * 0.18, Math.min(innerHeight * 0.18, y)),
   });
-  const wpos = () => { wp.style.transform = 'translate3d(' + S.px.toFixed(1) + 'px,' + S.py.toFixed(1) + 'px,0)'; };
+  const wpos = () => { wp.style.transform = 'translate3d(' + S.px.toFixed(1) + 'px,' + S.py.toFixed(1) + 'px,0)'; wpSync(); };
+  // The strip and sidebar are separate webviews that cannot see through to Home, so they draw their
+  // own copy of the wallpaper. This sends them the numbers (at most once per frame, also while panning).
+  let wpT = 0;
+  function wpSync() {
+    if (wpT) return;
+    wpT = requestAnimationFrame(() => {
+      wpT = 0;
+      const cs = getComputedStyle(document.documentElement);
+      const g = (v) => cs.getPropertyValue(v).trim();
+      const ps = (v, d) => wp.style.getPropertyValue(v) || d;
+      invoke('cmd_wp_sync', { payload: {
+        W: innerWidth, H: innerHeight, hx: SIDE, hy: TOP, px: S.px, py: S.py,
+        st: ps('--st', '72%'), st3: ps('--st3', '75%'), wo: ps('--wo', '1'),
+        exp: $('#exp').style.background || 'transparent', light, g: [g('--g1'), g('--g2'), g('--g3')],
+      } }).catch(() => {});
+    });
+  }
   function savePan() { savePatch({ pan_x: Math.round(S.px), pan_y: Math.round(S.py) }); }
   function applySettings() {
     const s = H.settings;
@@ -168,6 +186,7 @@
     const st = 50 + (isNaN(b) ? 40 : b) * 0.55;
     wp.style.setProperty('--st', st.toFixed(1) + '%');
     wp.style.setProperty('--st3', (st + 3).toFixed(1) + '%');
+    wpSync();
   }
   function tint() {
     const idx = ST && ST.current < SP.length ? ST.current : 0;
@@ -175,6 +194,7 @@
       if (light) rt.removeProperty(v);
       else rt.setProperty(v, SP[idx][k]);
     });
+    wpSync();
   }
   function setLight(on, save) {
     light = on;
@@ -533,7 +553,7 @@
     } catch (_) {}
   }
   setInterval(() => { if (!document.hidden) refresh(); }, 20000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); refresh(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); refresh(); wpSync(); } });
 
   // ---------- pomodoro (runs off an end time, so it stays right while the page is hidden) ----------
   function pomoUpd() {
@@ -1053,16 +1073,17 @@
     const i = firstSearch();
     if (i) i.focus();
   });
-  addEventListener('resize', () => { syncTop(); resizeGridCanvas(); if (S.ready) reposition(); });
+  addEventListener('resize', () => { syncTop(); resizeGridCanvas(); if (S.ready) reposition(); wpSync(); });
 
   // Home's top edge and the window centre depend on the chrome around the webview.
   function syncTop() {
     const t = ST && ST.focus ? 0 : isH() ? TOP_H : TOP_V;
-    const side = !ST || ST.focus || isH() ? 0 : ST.pinned ? 232 : 8;
+    const side = !ST || ST.focus || isH() ? 0 : ST.pinned ? 240 : 8;
     rt.setProperty('--top', t + 'px');
     rt.setProperty('--cx0', (2 - side / 2) + 'px');
     const changed = t !== TOP;
     TOP = t;
+    SIDE = side;
     return changed;
   }
 
@@ -1076,6 +1097,7 @@
     tint();
     if (moved && S.ready) { resizeGridCanvas(); reposition(); }
     if (panelName === 'bookmarks') drawPanel();
+    wpSync();
   };
   window.__qHome = (s) => {
     const w = H.settings.widgets;
