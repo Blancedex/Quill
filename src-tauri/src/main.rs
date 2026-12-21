@@ -64,6 +64,10 @@ fn main() {
             browser::cmd_focus_peek,
             browser::home_history,
             browser::cmd_home_patch,
+            browser::cmd_wp_sync,
+            browser::cmd_wp_get,
+            browser::cmd_suggest,
+            browser::cmd_suggest_hide,
         ])
         .on_window_event(|window, event| {
             if window.label() == "main" {
