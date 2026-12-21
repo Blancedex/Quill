@@ -15,6 +15,10 @@ use tauri::{
 
 const INIT_JS: &str = include_str!("inject.js");
 
+/// Mockup sizes. These shadow the older values glob-imported from model.rs.
+const SIDEBAR_W: f64 = 240.0;
+const TABS_H: f64 = 34.0;
+
 /// New webviews start white by default, which shows as a flash before the page paints.
 /// Page and Home webviews start in Home's near-black, the command bar in the sidebar grey.
 const PAGE_BG: Color = Color(13, 12, 11, 255);
@@ -28,6 +32,8 @@ const MENU_PAD: f64 = 24.0;
 const MENU_W: f64 = MENU_PANEL_W + 2.0 * MENU_PAD;
 const MENU_H: f64 = 352.0 + 2.0 * MENU_PAD;
 const SETTINGS_PAD: f64 = 32.0;
+/// Transparent margin around the address suggestions panel (room for round corners).
+const SUGGEST_PAD: f64 = 24.0;
 
 // ---------- helpers ----------
 
@@ -861,7 +867,14 @@ pub fn set_peek(app: &AppHandle, on: bool) {
     }
 }
 
-// ---------- command bar (address edit only; the URL strip replaces it later) ----------
+// ---------- address bar ----------
+
+/// Ctrl+L: the strip turns its address pill into the input (the old command bar is no longer used).
+pub fn open_urlbar(app: &AppHandle) {
+    let _ = app.emit("urlbar", "current");
+}
+
+// ---------- command bar (old; kept so its commands still exist) ----------
 
 pub fn open_palette(app: &AppHandle, mode: &str) {
     if app.get_webview("palette").is_some() {
@@ -907,7 +920,7 @@ pub fn menu_action(app: &AppHandle, id: &str) {
     bg(app, move |a| match id.as_str() {
         "new_tab" => open_tab(&a, HOME_URL.to_string()),
         "history" | "bookmarks" | "downloads" => show_home_panel(&a, &id),
-        "open_location" => open_palette(&a, "current"),
+        "open_location" => open_urlbar(&a),
         "close_tab" => close_active_tab(&a),
         "bookmark" => toggle_bookmark(&a),
         "reload" => reload(&a),
@@ -1030,7 +1043,7 @@ pub async fn cmd_new_tab(app: AppHandle) {
 
 #[tauri::command]
 pub async fn cmd_open_location(app: AppHandle) {
-    open_palette(&app, "current");
+    open_urlbar(&app);
 }
 
 #[tauri::command]
@@ -1244,6 +1257,26 @@ fn build_menu(app: &AppHandle, show: bool) {
         .build();
 }
 
+/// Address suggestions: a transparent popup window like the menu, created hidden at start-up.
+fn build_suggest(app: &AppHandle) {
+    if app.get_webview_window("suggest").is_some() {
+        return;
+    }
+    let _ = WebviewWindowBuilder::new(app, "suggest", WebviewUrl::App("suggest.html".into()))
+        .title("Quill suggestions")
+        .inner_size(400.0, 120.0)
+        .position(100.0, 100.0)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .resizable(false)
+        .skip_taskbar(true)
+        .always_on_top(true)
+        .visible(false)
+        .focused(false)
+        .build();
+}
+
 fn build_settings(app: &AppHandle, show: bool) {
     if app.get_webview_window("settings").is_some() {
         return;
@@ -1270,6 +1303,7 @@ pub fn prewarm(app: &AppHandle) {
     let _ = app.run_on_main_thread(move || {
         build_menu(&a, false);
         build_settings(&a, false);
+        build_suggest(&a);
     });
 }
 
@@ -1433,5 +1467,53 @@ pub async fn cmd_home_patch(app: AppHandle, patch: serde_json::Value) {
     });
     if let Ok(j) = serde_json::to_string(&home) {
         home_eval(&app, format!("window.__qHome&&window.__qHome({j})"));
+    }
+}
+
+// ---------- wallpaper copy for the strip and sidebar, address suggestions ----------
+
+fn wp_store() -> &'static Mutex<serde_json::Value> {
+    static W: OnceLock<Mutex<serde_json::Value>> = OnceLock::new();
+    W.get_or_init(|| Mutex::new(serde_json::Value::Null))
+}
+
+/// Home sends the numbers its wallpaper is drawn with (size, pan, blur, tint). The strip and
+/// sidebar are separate webviews that cannot show Home through them, so they draw the same
+/// wallpaper from these numbers.
+#[tauri::command]
+pub async fn cmd_wp_sync(app: AppHandle, payload: serde_json::Value) {
+    *wp_store().lock().unwrap() = payload.clone();
+    let _ = app.emit("wp", payload);
+}
+
+#[tauri::command]
+pub fn cmd_wp_get() -> serde_json::Value {
+    wp_store().lock().unwrap().clone()
+}
+
+/// Show or update the suggestions popup under the address pill. `x`, `y`, `w` are in window
+/// coordinates (the strip starts at the window's top-left), `h` is the height of the panel.
+#[tauri::command]
+pub async fn cmd_suggest(app: AppHandle, payload: serde_json::Value, x: f64, y: f64, w: f64, h: f64) {
+    let Some(s) = app.get_webview_window("suggest") else { return };
+    let (ox, oy) = app.get_window("main").map(|win| origin(&win)).unwrap_or((0.0, 0.0));
+    let _ = s.set_size(LogicalSize::new(w + 2.0 * SUGGEST_PAD, h + 2.0 * SUGGEST_PAD));
+    let _ = s.set_position(LogicalPosition::new(ox + x - SUGGEST_PAD, oy + y - SUGGEST_PAD));
+    let _ = app.emit("suggest", payload);
+    if !s.is_visible().unwrap_or(false) {
+        let _ = s.show();
+        // Showing a window activates it; the address input in the strip must keep the keyboard.
+        if let Some(st) = app.get_webview("strip") {
+            let _ = st.set_focus();
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn cmd_suggest_hide(app: AppHandle) {
+    if let Some(s) = app.get_webview_window("suggest") {
+        if s.is_visible().unwrap_or(false) {
+            let _ = s.hide();
+        }
     }
 }
