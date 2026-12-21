@@ -29,6 +29,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
     var(--base); }
 #expc { position: fixed; inset: 0; z-index: 0; display: none; pointer-events: none; }
 body.home #wpc, body.home #expc { display: block; }
+#grc { position: fixed; inset: 0; z-index: 0; display: none; pointer-events: none; opacity: .06; background-repeat: repeat; }
+body.home #grc { display: block; }
 
 #strip { position: relative; z-index: 1; display: flex; flex-direction: column; height: 100%; }
 body.page #strip { box-shadow: inset 0 -1px 0 var(--line); }
@@ -65,10 +67,13 @@ body.page .chip.active { background: var(--tab); }
 .ib.on { opacity: 1; }
 .ib.on svg { fill: currentColor; }
 
-/* URL pill: centred on Home, wide on a page; opening it morphs it into the address input. */
-#pillbox { position: absolute; left: 50%; top: 6px; height: 28px; transform: translateX(-50%); width: min(420px, 44vw);
-  border-radius: 99px; background: var(--hov); transition: width .34s cubic-bezier(.22, 1, .36, 1), box-shadow .25s, background .2s; }
-body.page #pillbox, body.open #pillbox { width: clamp(300px, calc(100vw - 600px), 900px); }
+/* URL pill. Closed on Home: 420px centred. On a page or open: it spans the whole toolbar between the buttons. */
+body { --pl: 112px; --pr: 250px; }
+body.h { --pr: 104px; }
+#pillbox { position: absolute; top: 6px; height: 28px; left: calc(50% - min(210px, 22vw)); width: min(420px, 44vw);
+  border-radius: 99px; background: var(--hov);
+  transition: left .34s cubic-bezier(.22, 1, .36, 1), width .34s cubic-bezier(.22, 1, .36, 1), box-shadow .25s, background .2s; }
+body.page #pillbox, body.open #pillbox { left: var(--pl); width: calc(100% - var(--pl) - var(--pr)); }
 body.page #pillbox { background: var(--pill); box-shadow: inset 0 0 0 1px var(--line); }
 body.open #pillbox { background: var(--pill); box-shadow: inset 0 0 0 1px var(--line), 0 0 0 3px var(--glow); }
 #pill { position: absolute; inset: 0; padding: 0 12px; border-radius: 99px; color: var(--mut); display: flex; align-items: center; justify-content: center; gap: 8px; }

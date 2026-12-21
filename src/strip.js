@@ -12,6 +12,7 @@ let sel = 0;
 let seq = 0;
 let dirty = false;
 let closeT = 0;
+let lastSug = '';
 const rt = document.documentElement.style;
 
 function shown(url) {
@@ -119,11 +120,16 @@ function hint() {
 }
 function pushSuggest() {
   const r = rows();
-  if (!open || !r.length) { invoke('cmd_suggest_hide'); return; }
-  const w = Math.max(300, Math.min(900, innerWidth - 600));
-  const x = (innerWidth - w) / 2;
-  const y = (document.body.classList.contains('h') ? 34 : 0) + 34 + 4;
-  invoke('cmd_suggest', { payload: { rows: r, sel }, x, y, w, h: r.length * 32 + 12 });
+  if (!open || !r.length) { lastSug = ''; invoke('cmd_suggest_hide'); return; }
+  const horizontal = document.body.classList.contains('h');
+  const x = 112;
+  const w = Math.max(300, innerWidth - x - (horizontal ? 104 : 250));
+  const y = (horizontal ? 34 : 0) + 34 + 4;
+  const args = { payload: { rows: r, sel }, x, y, w, h: r.length * 32 + 12 };
+  const key = JSON.stringify(args);
+  if (key === lastSug) return; // nothing changed: do not move the popup window again
+  lastSug = key;
+  invoke('cmd_suggest', args);
 }
 async function query() {
   const my = ++seq;
@@ -156,6 +162,7 @@ function closeBar() {
   seq++;
   document.body.classList.remove('open');
   items = [];
+  lastSug = '';
   invoke('cmd_suggest_hide');
   render();
 }
@@ -230,3 +237,18 @@ syncMax();
 
 // Focus mode: the strip only shows while the mouse is at the top edge; leaving it hides it again.
 document.documentElement.addEventListener('mouseleave', () => { invoke('cmd_focus_peek', { on: false }); });
+
+// Film grain like Home's, so the chrome is not flatter (and darker) than the page below it.
+(function () {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const x = c.getContext('2d');
+  const d = x.createImageData(128, 128);
+  for (let i = 0; i < d.data.length; i += 4) {
+    const v = Math.random() * 255;
+    d.data[i] = d.data[i + 1] = d.data[i + 2] = v;
+    d.data[i + 3] = 255;
+  }
+  x.putImageData(d, 0, 0);
+  document.getElementById('grc').style.backgroundImage = 'url(' + c.toDataURL() + ')';
+})();
