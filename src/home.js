@@ -51,6 +51,7 @@
   let TK = []; // quick tasks, shared by every tasks widget: { t, d }
   let PAD = '';
   let light = false;
+  let moved = false; // true once the user moved, resized, added or removed a widget (then positions are never reset)
   const P = { mode: 'focus', left: 1500, end: 0, on: false, len: 25, timer: 0 };
   const S = { edit: false, top: 5, w: [], px: 0, py: 0, vx: 0, vy: 0, pan: false, moved: false, glide: false, lx: 0, ly: 0, ready: false };
   const E = {};
@@ -91,7 +92,7 @@
     clearTimeout(saveT);
     saveT = setTimeout(() => {
       const doc = {
-        v: 2, light, pad: PAD, pomLen: P.len, tasks: TK,
+        v: 2, light, moved, pad: PAD, pomLen: P.len, tasks: TK,
         list: S.w.map((w) => ({ id: w.id, type: w.type, x: w.x, y: w.y, w: w.w, h: w.h, z: w.z, st: w.st, sc: w.sc, op: w.op, rad: w.rad,
           face: w.face, h24: w.h24, sec: w.sec, disp: w.disp, labels: w.labels })),
       };
@@ -463,7 +464,6 @@
     E[w.id] = el;
     stage.append(el);
     render(w);
-    pos(el, w.x, w.y);
   }
   function render(w) {
     const el = E[w.id];
@@ -481,18 +481,17 @@
     $('.wb', el).innerHTML = BODY[w.type](w);
     BIND[w.type] && BIND[w.type](w, el);
     if (w.type === 'clock') tick();
+    // Display only: w.x/w.y keep the wanted position, so a small window does not push widgets in for good.
     const p = clampBox(w.x, w.y, w.w, w.h);
-    w.x = p.x;
-    w.y = p.y;
-    pos(el, w.x, w.y);
+    pos(el, p.x, p.y);
   }
-  // Window or chrome size changed: keep every widget inside the allowed box (no re-render).
+  // Window or chrome size changed: until the user arranges things, the default layout follows the
+  // window; afterwards every widget is only held inside the allowed box while it is shown.
   function reposition() {
+    if (!moved) relayout();
     S.w.forEach((w) => {
       const p = clampBox(w.x, w.y, w.w, w.h);
-      w.x = p.x;
-      w.y = p.y;
-      pos(E[w.id], w.x, w.y);
+      pos(E[w.id], p.x, p.y);
     });
     arrange();
   }
@@ -601,6 +600,14 @@
       mk('tasks', C, snap(Hh * 0.2)),
     ];
   }
+  // Default positions again for the current window size (only while the user has not arranged anything).
+  function relayout() {
+    const W = WM();
+    const Hh = HM();
+    const rx = snap(W - 190 - 90);
+    const d = { search: [snap((W - 460) / 2), snap(Hh * 0.42)], clock: [C, snap(Hh - 144 - 84)], stats: [rx, 112], pomo: [rx, snap(112 + 144 + 28)], tasks: [C, snap(Hh * 0.2)] };
+    S.w.forEach((w) => { if (d[w.type]) { w.x = d[w.type][0]; w.y = d[w.type][1]; } });
+  }
   function front(w) {
     w.z = ++S.top;
     E[w.id].style.zIndex = w.z;
@@ -643,14 +650,15 @@
     e.preventDefault();
     e.stopPropagation();
     const dir = detectEdge(el, e.clientX, e.clientY);
+    const cp = clampBox(w.x, w.y, w.w, w.h); // where the widget is actually shown
     if (dir) {
       const m = MIN_SIZE[w.type];
       el.classList.remove('springing');
       el.classList.add('resizing');
-      R = { w, el, dir, sx: e.clientX, sy: e.clientY, ox: w.x, oy: w.y, ow: w.w, oh: w.h, mw: m[0], mh: m[1], rw: w.w, rh: w.h, rx: w.x, ry: w.y };
+      R = { w, el, dir, sx: e.clientX, sy: e.clientY, ox: cp.x, oy: cp.y, ow: w.w, oh: w.h, mw: m[0], mh: m[1], rw: w.w, rh: w.h, rx: cp.x, ry: cp.y };
       document.body.style.cursor = cursorFor(dir);
     } else {
-      D = { w, el, sx: e.clientX, sy: e.clientY, ox: w.x, oy: w.y, cx: w.x, cy: w.y, tx: w.x, ty: w.y, settle: 0 };
+      D = { w, el, sx: e.clientX, sy: e.clientY, ox: cp.x, oy: cp.y, cx: cp.x, cy: cp.y, tx: cp.x, ty: cp.y, settle: 0 };
       if (!RM) el.style.filter = 'url(#mb)';
       el.classList.add('drag');
       kick();
@@ -665,6 +673,7 @@
       E[w.id].remove();
       delete E[w.id];
       S.w = S.w.filter((x) => x !== w);
+      moved = true;
       closePops();
       saveW();
     } else if (b.dataset.a === 'cfg') {
@@ -735,6 +744,7 @@
       const fy = r.dir.includes('n') ? r.oy + (r.oh - fh) : r.ry;
       const c = clampBox(fx, fy, fw, fh);
       r.w.x = c.x; r.w.y = c.y; r.w.w = fw; r.w.h = fh;
+      moved = true;
       r.el.classList.add('springing');
       r.el.style.width = fw + 'px';
       r.el.style.height = fh + 'px';
@@ -745,6 +755,7 @@
     if (D && !D.settle) {
       const p = clampBox(snap(D.tx), snap(D.ty), D.w.w, D.w.h);
       D.w.x = p.x; D.w.y = p.y; D.tx = p.x; D.ty = p.y;
+      moved = true;
       D.settle = 1;
       kick();
     }
@@ -850,6 +861,7 @@
     const p = clampBox(2 * C + o, 2 * C + o, dw[0], dw[1]);
     const w = mk(t, p.x, p.y, t === 'clock' ? { st: 'clear' } : {});
     S.w.push(w);
+    moved = true;
     build(w);
     closePops();
     saveW();
@@ -1116,6 +1128,7 @@
       if (raw.v === 2 && Array.isArray(raw.list)) {
         list = raw.list;
         light = !!raw.light;
+        moved = raw.moved !== false; // saves from before this field existed count as arranged
         PAD = typeof raw.pad === 'string' ? raw.pad.slice(0, 20000) : '';
         if ([15, 25, 50].includes(raw.pomLen)) P.len = raw.pomLen;
         if (Array.isArray(raw.tasks)) TK = raw.tasks.filter((t) => t && typeof t.t === 'string').map((t) => ({ t: t.t.slice(0, 120), d: !!t.d }));
