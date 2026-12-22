@@ -34,16 +34,22 @@ body.home #grc { display: block; }
 
 #strip { position: relative; z-index: 1; display: flex; flex-direction: column; height: 100%; }
 body.page #strip { box-shadow: inset 0 -1px 0 var(--line); }
+/* The tab row and the toolbar are two different surfaces (like Brave): the tab row is darker. */
+body { --tabbar: rgba(0, 0, 0, .30); --toolbar: rgba(255, 255, 255, .04); }
+body.page { --tabbar: #121110; --toolbar: #1b1a19; }
+:root[data-theme="light"] body { --tabbar: rgba(0, 0, 0, .06); --toolbar: rgba(255, 255, 255, .35); }
+:root[data-theme="light"] body.page { --tabbar: #ddd3c6; --toolbar: #ece4d9; }
+body.snap #pillbox { transition: none !important; }
 
 /* ---- tab row (horizontal layout) ---- */
-#row1 { display: none; align-items: center; height: 34px; padding: 0 0 0 10px; gap: 4px; flex: none; }
+#row1 { display: none; align-items: flex-end; height: 34px; padding: 0 0 0 10px; gap: 4px; flex: none; background: var(--tabbar); }
 body.h #row1 { display: flex; }
-#tabs { display: flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 0; height: 100%; overflow: hidden; }
-.chip { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 6px 0 10px; border-radius: 9px;
+#tabs { display: flex; align-items: flex-end; gap: 2px; flex: 0 1 auto; min-width: 0; height: 100%; overflow: hidden; }
+.chip { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px 0 10px; border-radius: 9px 9px 0 0;
   color: var(--mut); flex: 0 1 185px; width: 185px; min-width: 120px; max-width: 185px; }
 .chip:hover { background: var(--hov); color: var(--fg); }
-.chip.active { background: var(--hov); color: var(--fg); }
-body.page .chip.active { background: var(--tab); }
+.chip.active { background: rgba(255, 255, 255, .10); color: var(--fg); }
+body.page .chip.active { background: var(--toolbar); }
 .chip.asleep { opacity: .45; }
 .chip.loading .fav { opacity: .45; }
 .chip .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -51,13 +57,17 @@ body.page .chip.active { background: var(--tab); }
 .chip:hover .x, .chip.active .x { display: grid; }
 .chip .x:hover { background: var(--hov); color: var(--fg); }
 .fav { width: 16px; height: 16px; flex: none; border-radius: 5px; display: grid; place-items: center;
-  font-size: 9px; font-weight: 600; color: var(--ink); background: var(--mut); }
+  font-size: 9px; font-weight: 600; color: var(--ink); background: var(--mut); overflow: hidden; }
+.fav.img { background: none; }
+.fav.img img { width: 16px; height: 16px; display: block; }
+.fav.home { background: none; color: var(--mut); }
+.chip.active .fav.home { color: var(--fg); }
 .sleepdot { width: 7px; height: 7px; flex: none; border-radius: 50%; border: 1.3px solid var(--mut); }
-#newtab { flex: none; }
+#newtab { flex: none; align-self: center; }
 #win1 { margin-left: auto; align-self: stretch; display: flex; }
 
 /* ---- toolbar row ---- */
-#row2 { position: relative; display: flex; align-items: center; height: 40px; padding: 0 0 0 12px; flex: none; }
+#row2 { position: relative; display: flex; align-items: center; height: 40px; padding: 0 0 0 12px; flex: none; background: var(--toolbar); }
 .nav { display: flex; align-items: center; gap: 2px; }
 .ib { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; color: var(--fg); opacity: .62; flex: none; }
 .ib.sm { width: 26px; height: 26px; }

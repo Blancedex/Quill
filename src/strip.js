@@ -13,7 +13,36 @@ let seq = 0;
 let dirty = false;
 let closeT = 0;
 let lastSug = '';
+let focusPoll = 0;
 const rt = document.documentElement.style;
+// Draw the layout we had last time straight away, before the state arrives, so the strip does not
+// flash the vertical layout first.
+try { if (localStorage.getItem('quill.layout') === 'horizontal') document.body.classList.add('h'); } catch (_) {}
+
+// Favicons already loaded (origin -> Image) or known to be missing (origin -> false).
+const favCache = new Map();
+const HOME_ICON = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7M6 10v9h12v-9"/></svg>';
+function favNode(t) {
+  const f = document.createElement('span');
+  f.className = 'fav';
+  if (t.url === HOME) { f.classList.add('home'); f.innerHTML = HOME_ICON; return f; }
+  f.textContent = letter(t);
+  try {
+    const u = new URL(t.url);
+    if (u.protocol === 'https:' || u.protocol === 'http:') {
+      const show = (img) => { f.textContent = ''; f.classList.add('img'); f.appendChild(img.cloneNode()); };
+      const hit = favCache.get(u.origin);
+      if (hit) show(hit);
+      else if (hit !== false) {
+        const img = new Image();
+        img.onload = () => { favCache.set(u.origin, img); show(img); };
+        img.onerror = () => favCache.set(u.origin, false);
+        img.src = u.origin + '/favicon.ico';
+      }
+    }
+  } catch (_) {}
+  return f;
+}
 
 function shown(url) {
   if (url === HOME) return HOME;
@@ -36,9 +65,7 @@ function chip(t, active) {
   c.className = 'chip' + (active ? ' active' : '') + (t.asleep ? ' asleep' : '') + (t.loading ? ' loading' : '');
   const title = t.url === HOME ? 'Home' : (t.title || shown(t.url));
   c.setAttribute('aria-label', title);
-  const f = document.createElement('span');
-  f.className = 'fav';
-  f.textContent = letter(t);
+  const f = favNode(t);
   const n = document.createElement('span');
   n.className = 't';
   n.textContent = title;
@@ -65,6 +92,7 @@ function render() {
   if (!S) return;
   const horizontal = S.layout === 'horizontal';
   document.body.classList.toggle('h', horizontal);
+  try { localStorage.setItem('quill.layout', S.layout); } catch (_) {}
   // The window buttons live in the tab row when there is one, otherwise in the toolbar row.
   const dest = $(horizontal ? 'win1' : 'win2');
   if ($('win').parentNode !== dest) dest.appendChild($('win'));
@@ -72,6 +100,9 @@ function render() {
 
   const t = activeTab();
   const home = !t || t.url === HOME;
+  // Going between Home and a website changes the pill's width: jump, do not animate (a tab was
+  // opened or switched; only opening and closing the address bar morphs).
+  if (document.body.classList.contains('page') === home) snapPill();
   document.body.classList.toggle('home', home);
   document.body.classList.toggle('page', !home);
   if (!open) $('urltext').textContent = t ? shown(t.url) : '';
@@ -112,11 +143,24 @@ function rows() {
   const v = $('urlin').value.trim();
   const r = [];
   if (v) r.push({ typed: true, text: v, label: isUrl(v) ? 'Go' : 'Search' });
-  return r.concat(items.map((i) => ({ title: i.title, url: i.url, tab_id: i.tab_id == null ? null : i.tab_id, tag: i.kind === 'tab' ? 'Open tab' : i.kind === 'bookmark' ? 'Bookmark' : 'History' })));
+  return r.concat(items.map((i) => ({ title: i.title, show: short(i.url), url: i.url, tab_id: i.tab_id == null ? null : i.tab_id, tag: i.kind === 'tab' ? 'Open tab' : i.kind === 'bookmark' ? 'Bookmark' : 'History' })));
 }
 function hint() {
   const v = $('urlin').value.trim();
-  $('hint').textContent = (v && isUrl(v) ? 'Go' : (S && ENGINES[S.engine]) || 'Search') + ' · Enter';
+  const eng = (S && ENGINES[S.engine]) || 'Search';
+  $('hint').textContent = v ? (isUrl(v) ? 'Go' : eng) + ' \u00b7 Enter' : eng;
+}
+// Short address for the list: host and path, no scheme, no query string.
+function short(url) {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return url;
+    return u.host.replace(/^www\./, '') + (u.pathname === '/' ? '' : u.pathname.replace(/\/$/, ''));
+  } catch (_) { return url; }
+}
+function snapPill() {
+  document.body.classList.add('snap');
+  requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('snap')));
 }
 function pushSuggest() {
   const r = rows();
@@ -136,6 +180,8 @@ async function query() {
   let res = [];
   try { res = await invoke('palette_query', { q: dirty ? $('urlin').value : '' }); } catch (_) {}
   if (my !== seq || !open) return;
+  // Nothing typed yet: only open tabs and bookmarks (like the mockup); history appears once you type.
+  if (!dirty) res = res.filter((i) => i.kind !== 'history');
   items = res.slice(0, 5);
   if (sel >= rows().length) sel = 0;
   pushSuggest();
@@ -145,6 +191,11 @@ function openBar() {
   if (open || !S || !t) return;
   open = true;
   document.body.classList.add('open');
+  clearInterval(focusPoll);
+  // Clicking Home or a website moves the keyboard focus to another webview. That does not always
+  // raise a blur event, so while the bar is open the focus is checked a few times a second.
+  let lost = 0;
+  focusPoll = setInterval(() => { lost = document.hasFocus() ? 0 : lost + 1; if (lost >= 2) closeBar(); }, 100);
   const v = $('urlin');
   v.value = t.url === HOME ? '' : t.url;
   dirty = false;
@@ -158,6 +209,7 @@ function openBar() {
 function closeBar() {
   if (!open) return;
   open = false;
+  clearInterval(focusPoll);
   clearTimeout(closeT);
   seq++;
   document.body.classList.remove('open');
@@ -182,7 +234,7 @@ $('urlin').addEventListener('keydown', (e) => {
   else if (e.key === 'Escape') { e.preventDefault(); closeBar(); }
 });
 // Clicking a suggestion moves focus to the popup first, so closing waits a moment.
-$('urlin').addEventListener('blur', () => { clearTimeout(closeT); closeT = setTimeout(closeBar, 300); });
+$('urlin').addEventListener('blur', () => { clearTimeout(closeT); closeT = setTimeout(() => { if (!document.hasFocus()) closeBar(); }, 250); });
 $('urlin').addEventListener('focus', () => clearTimeout(closeT));
 $('pill').addEventListener('click', openBar);
 T.event.listen('urlbar', () => openBar());
@@ -226,7 +278,7 @@ function onState(s) {
   S = s;
   const now = activeTab();
   // The address was used (or the tab changed): the bar is done.
-  if (open && (!was || !now || was.id !== now.id || was.url !== now.url)) closeBar();
+  if (open && (!was || !now || was.id !== now.id || was.url !== now.url)) { snapPill(); closeBar(); }
   render();
 }
 invoke('get_state').then(onState);
