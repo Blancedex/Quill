@@ -4,11 +4,15 @@ mod browser;
 mod keys;
 mod model;
 
-use model::{AppState, Model, EDGE_W, RESIZE_W, SIDEBAR_W, STRIP_H};
+use model::{AppState, Model, EDGE_W, RESIZE_W, STRIP_H};
 use std::sync::Mutex;
 use tauri::webview::WebviewBuilder;
 use tauri::window::{Color, WindowBuilder};
 use tauri::{LogicalPosition, LogicalSize, Manager, Theme, WebviewUrl};
+
+/// Mockup sizes (browser.rs uses the same values).
+const SIDEBAR_W: f64 = 240.0;
+const TABS_H: f64 = 34.0;
 
 /// The chrome grey shared by the sidebar, the top strip and the resize edges.
 const CHROME_BG: Color = Color(28, 28, 30, 255);
@@ -83,6 +87,7 @@ fn main() {
             std::fs::create_dir_all(&dir)?;
             let model = Model::load(dir);
             let pinned = model.data.pinned;
+            let horizontal = model.data.layout == "horizontal";
             app.manage(AppState(Mutex::new(model)));
 
             // No native title bar: the top strip webview draws the window buttons.
@@ -96,23 +101,25 @@ fn main() {
                 .build()?;
 
             let size = window.inner_size()?.to_logical::<f64>(window.scale_factor()?);
-            let side = if pinned { SIDEBAR_W } else { EDGE_W };
-            let body_h = (size.height - STRIP_H - RESIZE_W).max(1.0);
+            // Start in the saved layout, so the window does not open vertical and switch a moment later.
+            let top = if horizontal { STRIP_H + TABS_H } else { STRIP_H };
+            let side = if horizontal { 1.0 } else if pinned { SIDEBAR_W } else { EDGE_W };
+            let body_h = (size.height - top - RESIZE_W).max(1.0);
             window.add_child(
                 WebviewBuilder::new("sidebar", WebviewUrl::App("index.html".into())),
-                LogicalPosition::new(0.0, STRIP_H),
+                LogicalPosition::new(0.0, top),
                 LogicalSize::new(side, body_h),
             )?;
             window.add_child(
                 WebviewBuilder::new("strip", WebviewUrl::App("strip.html".into()))
                     .background_color(CHROME_BG),
                 LogicalPosition::new(0.0, 0.0),
-                LogicalSize::new(size.width, STRIP_H),
+                LogicalSize::new(size.width, top),
             )?;
             // The window has no native frame, so thin webviews on three sides catch resize drags.
             for (label, x, y, w, h) in [
-                ("edge-l", 0.0, STRIP_H, RESIZE_W, body_h),
-                ("edge-r", size.width - RESIZE_W, STRIP_H, RESIZE_W, body_h),
+                ("edge-l", 0.0, top, RESIZE_W, body_h),
+                ("edge-r", size.width - RESIZE_W, top, RESIZE_W, body_h),
                 ("edge-b", 0.0, size.height - RESIZE_W, size.width, RESIZE_W),
             ] {
                 window.add_child(
@@ -125,6 +132,7 @@ fn main() {
 
             // No menu bar: shortcuts are system-wide while Quill is focused (see keys.rs).
             keys::set_active(app.handle(), true);
+            keys::start_watch(app.handle());
 
             let handle = app.handle().clone();
             browser::bg(&handle, |a| {

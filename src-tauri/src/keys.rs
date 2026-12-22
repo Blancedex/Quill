@@ -4,7 +4,7 @@
 
 use crate::browser;
 use std::sync::OnceLock;
-use tauri::{plugin::TauriPlugin, AppHandle, Wry};
+use tauri::{plugin::TauriPlugin, AppHandle, Manager, Wry};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
 const KEYS: &[(&str, &str)] = &[
@@ -53,6 +53,36 @@ pub fn plugin() -> TauriPlugin<Wry> {
             }
         })
         .build()
+}
+
+/// Whether Quill is the app in front: the main window is focused, or the address suggestions
+/// are showing (that popup never takes the keyboard, but it is part of Quill).
+fn quill_focused(app: &AppHandle) -> bool {
+    let main = app.get_window("main").and_then(|w| w.is_focused().ok()).unwrap_or(false);
+    let popup = app
+        .get_webview_window("suggest")
+        .map(|s| s.is_visible().unwrap_or(false))
+        .unwrap_or(false);
+    main || popup
+}
+
+/// Window focus events are not reliable with child webviews and popup windows (they got the
+/// shortcuts stuck off), so the state is also checked four times a second. Registering has to
+/// happen on the main thread.
+pub fn start_watch(app: &AppHandle) {
+    let a = app.clone();
+    std::thread::spawn(move || {
+        let mut last = false;
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            let on = quill_focused(&a);
+            if on != last {
+                last = on;
+                let b = a.clone();
+                let _ = a.run_on_main_thread(move || set_active(&b, on));
+            }
+        }
+    });
 }
 
 /// Register the shortcuts while Quill is focused; release them when it isn't.
