@@ -79,6 +79,16 @@ fn rect(x: f64, y: f64, w: f64, h: f64) -> Rect {
     }
 }
 
+/// While the tab layout is being switched the page area stays hidden for a moment, so the user
+/// does not see it half-resized (Rust moves several webviews one after the other).
+static SWAPPING: AtomicBool = AtomicBool::new(false);
+
+/// Tabs that were created by searching from Home, and the Home tab they can go back to.
+fn from_home() -> &'static Mutex<std::collections::HashSet<u64>> {
+    static F: OnceLock<Mutex<std::collections::HashSet<u64>>> = OnceLock::new();
+    F.get_or_init(|| Mutex::new(std::collections::HashSet::new()))
+}
+
 /// Focus mode: set while the mouse is at the top edge, which brings the strip back for a moment.
 static FOCUS_PEEK: AtomicBool = AtomicBool::new(false);
 
@@ -304,7 +314,7 @@ pub fn layout(app: &AppHandle) {
                     continue;
                 }
                 put(&wv, side, top, w - side - RESIZE_W, body_h);
-                set_vis(&wv, true);
+                set_vis(&wv, !SWAPPING.load(Ordering::SeqCst));
             } else if !hold {
                 set_vis(&wv, false);
             }
@@ -391,13 +401,22 @@ fn create_tab_webview(app: &AppHandle, tab: &Tab, space_id: &str) -> tauri::Resu
         .parse()
         .unwrap_or_else(|_| "about:blank".parse().expect("valid url"));
     let id = tab.id;
-    let (a_load, a_title, a_new, a_dl) = (app.clone(), app.clone(), app.clone(), app.clone());
+    let (a_load, a_title, a_new, a_dl, a_nav) = (app.clone(), app.clone(), app.clone(), app.clone(), app.clone());
 
     forget(&tab_label(id));
     let builder = WebviewBuilder::new(tab_label(id), WebviewUrl::External(url))
         .background_color(PAGE_BG)
         .initialization_script(INIT_JS)
-        .on_navigation(|u| allow_nav(u))
+        .on_navigation(move |u| {
+            // Back with nothing to go back to: the page asks to return to the Home it was opened from.
+            if u.as_str() == "about:blank#quill-home" {
+                if from_home().lock().unwrap().contains(&id) {
+                    bg(&a_nav, move |a| go_home(&a, id));
+                }
+                return false;
+            }
+            allow_nav(u)
+        })
         .on_page_load(move |_wv, payload| {
             let url = payload.url().to_string();
             let finished = matches!(payload.event(), PageLoadEvent::Finished);
@@ -582,7 +601,7 @@ pub fn navigate_current(app: &AppHandle, url: Url) {
 /// The Home tab becomes a normal web tab. It gets a fresh id (and so a fresh webview with
 /// the page scripts and space profile) because a local Home webview must never load a website.
 fn leave_home(app: &AppHandle, old: u64, url: String) {
-    with(app, |m| {
+    let new_id = with(app, |m| {
         let new_id = m.new_id();
         let title = host_of(&url);
         if let Some(t) = m.find_tab_mut(old) {
@@ -598,12 +617,35 @@ fn leave_home(app: &AppHandle, old: u64, url: String) {
         m.awake.remove(&old);
         m.last_active.remove(&old);
         m.save();
+        new_id
     });
+    from_home().lock().unwrap().insert(new_id);
     // Create and show the new page first, then drop the old Home webview, so there is
     // never a moment with nothing on screen.
     sync(app);
     // Home is persistent: layout() hides it once the new page is on screen.
     let _ = old;
+}
+
+/// A tab that was opened from Home goes back to being the Home tab (the page webview is dropped).
+fn go_home(app: &AppHandle, id: u64) {
+    with(app, |m| {
+        if let Some(t) = m.find_tab_mut(id) {
+            t.url = HOME_URL.to_string();
+            t.title = "New Tab".to_string();
+            t.loading = false;
+        }
+        m.awake.remove(&id);
+        m.last_active.remove(&id);
+        m.save();
+    });
+    from_home().lock().unwrap().remove(&id);
+    if let Some(wv) = app.get_webview(&tab_label(id)) {
+        let _ = wv.hide();
+        let _ = wv.close();
+    }
+    forget(&tab_label(id));
+    sync(app);
 }
 
 fn active_webview(app: &AppHandle) -> Option<Webview> {
@@ -612,7 +654,9 @@ fn active_webview(app: &AppHandle) -> Option<Webview> {
 
 pub fn go_back(app: &AppHandle) {
     if let Some(wv) = active_webview(app) {
-        let _ = wv.eval("history.back()");
+        let _ = wv.eval(
+            "if(window.navigation&&!navigation.canGoBack){location.href='about:blank#quill-home'}else{history.back()}",
+        );
     }
 }
 
@@ -1258,6 +1302,7 @@ fn build_menu(app: &AppHandle, show: bool) {
 }
 
 /// Address suggestions: a transparent popup window like the menu, created hidden at start-up.
+/// It is not focusable, so showing it never takes the keyboard away from the address input.
 fn build_suggest(app: &AppHandle) {
     if app.get_webview_window("suggest").is_some() {
         return;
@@ -1274,6 +1319,7 @@ fn build_suggest(app: &AppHandle) {
         .always_on_top(true)
         .visible(false)
         .focused(false)
+        .focusable(false)
         .build();
 }
 
@@ -1431,8 +1477,15 @@ pub async fn cmd_set_layout(app: AppHandle, name: String) {
         m.data.layout = name;
         m.save();
     });
+    SWAPPING.store(true, Ordering::SeqCst);
     layout(&app);
     push_state(&app);
+    let a = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(160));
+        SWAPPING.store(false, Ordering::SeqCst);
+        layout(&a);
+    });
 }
 
 /// Focus mode: the mouse touched the top edge (show the strip) or left the strip (hide it).
@@ -1501,11 +1554,8 @@ pub async fn cmd_suggest(app: AppHandle, payload: serde_json::Value, x: f64, y: 
     let _ = s.set_position(LogicalPosition::new(ox + x - SUGGEST_PAD, oy + y - SUGGEST_PAD));
     let _ = app.emit("suggest", payload);
     if !s.is_visible().unwrap_or(false) {
+        // The popup is not focusable, so the address input in the strip keeps the keyboard.
         let _ = s.show();
-        // Showing a window activates it; the address input in the strip must keep the keyboard.
-        if let Some(st) = app.get_webview("strip") {
-            let _ = st.set_focus();
-        }
     }
 }
 

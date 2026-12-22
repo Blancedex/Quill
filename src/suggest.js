@@ -21,11 +21,11 @@ function draw(p) {
       k.textContent = 'Enter';
     } else {
       t.textContent = r.title || r.url;
-      u.textContent = r.url;
+      u.textContent = r.show || r.url;
       k.textContent = r.tag;
     }
     d.append(t, u, k);
-    // mousedown, not click: the window takes focus away from the strip as soon as it is pressed.
+    // mousedown, not click: it is the earliest moment the press is seen.
     d.addEventListener('mousedown', (e) => {
       e.preventDefault();
       if (r.typed) invoke('palette_submit', { input: r.text, mode: 'current' });
