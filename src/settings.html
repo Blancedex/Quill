@@ -3,6 +3,19 @@
 <link rel="stylesheet" href="settings.css">
 <script>if (location.search.includes("full")) document.documentElement.classList.add("full");</script></head>
 <body>
+<div class="wp"></div>
+<nav class="nav" id="nav">
+  <div class="pages">
+    <button data-p="downloads">Downloads</button>
+    <button data-p="history">History</button>
+    <button data-p="bookmarks">Bookmarks</button>
+    <button data-p="extensions">Extensions</button>
+  </div>
+  <span class="sep"></span>
+  <button class="gear on" title="Settings" aria-label="Settings">
+    <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4"/></svg>
+  </button>
+</nav>
 <div class="box">
   <div class="side">
   <h1>Settings</h1>
@@ -54,5 +67,12 @@
     </div>
   </main>
 </div>
+<script>
+  const fill = (r) => r.style.setProperty('--p', ((r.value - r.min) / (r.max - r.min) * 100) + '%');
+  document.querySelectorAll('input[type=range]').forEach((r) => { fill(r); r.addEventListener('input', () => fill(r)); });
+  document.querySelectorAll('.pages button').forEach((b) => b.addEventListener('click', () => {
+    window.__TAURI__.core.invoke('cmd_go_page', { name: b.dataset.p });
+  }));
+</script>
 <script src="settings.js"></script>
 </body></html>
