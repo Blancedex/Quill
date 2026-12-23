@@ -1,48 +1,43 @@
-:root{--bg:#1d1c1b;--fg:#f1eeea;--dim:#8f8b86;--hover:#2a2826;--line:#2e2c2a;--card:#252321;color-scheme:dark}
+:root{--bg:#1d1c1b;--fg:#f1eeea;--dim:#8f8b86;--hover:#2a2826;--line:#2e2c2a;color-scheme:dark}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;background:transparent;color:var(--fg);font:13px/1.3 "Segoe UI Variable","Segoe UI",system-ui,sans-serif;-webkit-user-select:none;user-select:none;overflow:hidden}
-body{padding:28px}
+body{padding:32px}
 button,select,input{font:inherit;color:inherit}
 [hidden]{display:none!important}
 /* The window is transparent; this box is the only thing drawn, so its corners are really round. */
-.box{height:100%;display:flex;gap:56px;background:var(--bg);border:1px solid rgba(255,255,255,.08);border-radius:28px;overflow:hidden;padding:44px 48px 40px 56px}
-.side{width:200px;flex:none;display:flex;flex-direction:column}
-h1{font-size:40px;font-weight:400;letter-spacing:-.02em;padding:0 0 26px;flex:none;line-height:1.1}
-nav{display:flex;flex-direction:column;gap:2px;flex:none}
-.ni{background:none;border:0;text-align:left;padding:9px 14px;border-radius:12px;cursor:pointer;color:var(--dim);font-size:14px}
+.box{height:100%;display:flex;background:var(--bg);border:1px solid rgba(255,255,255,.08);border-radius:28px;overflow:hidden}
+nav{width:220px;flex:none;padding:22px 12px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
+h1{font-size:17px;font-weight:600;padding:0 12px 16px}
+.ni{background:none;border:0;text-align:left;padding:9px 12px;border-radius:10px;cursor:pointer;color:var(--dim)}
 .ni:hover{background:var(--hover);color:var(--fg)}
-.ni.on{background:#2a2826;color:var(--fg)}
-main{flex:1;position:relative;min-width:0;min-height:0;background:var(--card);border:1px solid rgba(255,255,255,.06);border-radius:26px;overflow:hidden;align-self:flex-start;height:auto;max-height:100%}
-#x{position:absolute;right:16px;top:16px;width:30px;height:30px;border-radius:50%;border:0;background:#2a2826;cursor:pointer;color:var(--dim);display:grid;place-items:center;z-index:2}
+.ni.on{background:#2f2d2b;color:var(--fg)}
+main{flex:1;position:relative;min-width:0}
+#x{position:absolute;right:18px;top:18px;width:30px;height:30px;border-radius:50%;border:0;background:#2a2826;cursor:pointer;color:var(--dim);display:grid;place-items:center}
 #x svg{width:12px;height:12px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round}
 #x:hover{background:#383533;color:var(--fg)}
-.body{height:100%;overflow:auto;padding:20px 26px 14px}
+.body{height:100%;overflow:auto;padding:24px 30px 24px}
 .body::-webkit-scrollbar{width:8px}.body::-webkit-scrollbar-thumb{background:#3a3836;border-radius:8px}
-/* Section names read as small grey labels above the card's rows. */
-h2{font-size:12.5px;font-weight:500;color:var(--dim);margin:0 0 6px;padding-right:44px}
-.row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:66px;border-bottom:1px solid var(--line)}
+h2{font-size:20px;font-weight:600;margin:0 0 10px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:58px;border-bottom:1px solid var(--line)}
 .row:last-child{border-bottom:0}
-.sw{display:flex;gap:10px}
-.sw button{width:24px;height:24px;border-radius:50%;border:1px solid rgba(255,255,255,.12);background:var(--c);cursor:default;padding:0}
 .l{display:flex;flex-direction:column;gap:3px;min-width:0}
 .l b{font-weight:600;font-size:13.5px}
 .l i{font-style:normal;color:var(--dim);font-size:12.5px}
 .sub{color:var(--dim);margin:16px 0 2px;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
 .bs{display:flex;gap:8px}
 input.nm{background:#262422;border:1px solid var(--line);border-radius:10px;padding:6px 10px;width:220px;-webkit-user-select:text;user-select:text}
-/* Sliders sit in one fixed right-hand column so every row lines up. */
-input[type=range]{-webkit-appearance:none;appearance:none;width:260px;flex:none;height:4px;border-radius:4px;background:#3a3836;outline:0}
+input[type=range]{-webkit-appearance:none;appearance:none;width:200px;height:4px;border-radius:4px;background:#3a3836;outline:0}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#f1eeea;border:0;cursor:pointer}
 select{background:#262422;border:1px solid var(--line);border-radius:10px;padding:6px 10px}
-.btn{background:#262422;border:1px solid var(--line);border-radius:10px;padding:6px 14px;cursor:pointer;flex:none}
+.btn{background:#262422;border:1px solid var(--line);border-radius:10px;padding:6px 14px;cursor:pointer}
 .btn:hover:not(:disabled){background:#32302d}
 .btn:disabled{color:var(--dim);cursor:default}
 .btn.danger.confirm{background:#5a1d1d;border-color:#8a2a2a}
-.seg{display:flex;background:#262422;border-radius:999px;padding:3px;flex:none}
+.seg{display:flex;background:#262422;border-radius:999px;padding:3px}
 .seg button{background:none;border:0;padding:5px 14px;border-radius:999px;cursor:pointer}
 .seg button.on{background:#f1eeea;color:#1d1c1b}
 .seg button:disabled{color:var(--dim);cursor:default}
-.tg{width:38px;height:22px;border-radius:999px;border:0;background:#3a3836;position:relative;cursor:pointer;flex:none}
+.tg{width:38px;height:22px;border-radius:999px;border:0;background:#3a3836;position:relative;cursor:pointer}
 .tg::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#8f8b86;transition:left .18s cubic-bezier(.3,1.4,.5,1),background .18s}
 .tg.on{background:#f1eeea}.tg.on::after{left:19px;background:#1d1c1b}
 kbd{color:var(--dim);font:12px inherit}
@@ -58,34 +53,7 @@ kbd{color:var(--dim);font:12px inherit}
 .dd .opt:hover{background:#34312e}
 .dd .opt.on{color:var(--fg);background:#2f2d2b}
 
-/* Full Settings page: the same frame as Quill's pages (wallpaper, top pill), with the settings
-   title and nav on the left and one card on the right. The overlay never shows any of this. */
-.wp{display:none}
-.nav{display:none}
-.full .wp{display:block;position:fixed;inset:0;background:
-  radial-gradient(45% 40% at 68% 28%, #4b453e, transparent 72%),
-  radial-gradient(50% 45% at 24% 76%, #38332e, transparent 72%),
-  radial-gradient(35% 35% at 54% 52%, #2a2623, transparent 75%), #11100f}
-.full .nav{display:flex;flex-direction:row;gap:0;flex-wrap:nowrap;white-space:nowrap;position:absolute;left:50%;top:26px;transform:translateX(-50%);height:48px;align-items:center;padding:0 6px;border-radius:99px;background:rgba(20,19,18,.78);border:1px solid rgba(255,255,255,.08);box-shadow:0 12px 30px rgba(0,0,0,.35);z-index:3}
-.full .pages{display:grid;grid-template-columns:repeat(4,128px);height:36px}
-.full .pages button{background:none;border:0;padding:0;cursor:pointer;height:36px;border-radius:99px;color:rgba(241,238,234,.56);font:inherit;font-size:15px;white-space:nowrap}
-.full .pages button:hover{color:#f1eeea}
-.full .nav .sep{width:1px;height:22px;background:rgba(255,255,255,.12);margin:0 6px}
-.full .gear{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:rgba(241,238,234,.56);background:none;border:0;cursor:pointer}
-.full .gear.on{color:#f1eeea;background:rgba(255,255,255,.12)}
-.full .gear svg{display:block;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.full .box{position:absolute;inset:0;background:none;border:0;border-radius:0;padding:116px 0 0;gap:30px;align-items:flex-start;width:min(1100px,calc(100% - 64px));margin:0 auto;left:0;right:0}
-.full .side{width:200px;padding-top:10px}
-.full h1{font-size:44px;font-weight:300;letter-spacing:-.02em;padding:0 0 22px}
-.full .ni{font-size:16px;padding:10px 16px;border-radius:14px;color:rgba(241,238,234,.56)}
-.full .ni.on{background:rgba(255,255,255,.08);color:#f1eeea}
-.full main{width:auto;flex:1;min-width:0;background:rgba(27,26,25,.92);border:1px solid rgba(255,255,255,.06);border-radius:24px}
-.full .body{padding:14px 25px 16px;overflow:visible;height:auto}
-.full h2{margin:0 0 4px;font-size:13px;color:rgba(241,238,234,.5)}
-.full .row{border-bottom:0;min-height:66px;padding:0}
-.full .l b{font-size:15.5px;font-weight:500}
-.full .l i{font-size:13.5px;color:rgba(241,238,234,.5)}
-.full input[type=range]{width:260px;background:linear-gradient(to right,#f1eeea var(--p,50%),#3a3836 var(--p,50%))}
-.full .seg{background:#262422}
-.full .btn{padding:8px 18px;border-radius:99px}
+/* Full Settings page: the same sections, in a Quill tab instead of the overlay. */
+.full body{padding:0}
+.full .box{border:0;border-radius:0}
 .full #x,.full #openfull{display:none}
