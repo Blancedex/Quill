@@ -13,7 +13,6 @@ let seq = 0;
 let dirty = false;
 let closeT = 0;
 let lastSug = '';
-let focusPoll = 0;
 const rt = document.documentElement.style;
 // Draw the layout we had last time straight away, before the state arrives, so the strip does not
 // flash the vertical layout first.
@@ -191,11 +190,6 @@ function openBar() {
   if (open || !S || !t) return;
   open = true;
   document.body.classList.add('open');
-  clearInterval(focusPoll);
-  // Clicking Home or a website moves the keyboard focus to another webview. That does not always
-  // raise a blur event, so while the bar is open the focus is checked a few times a second.
-  let lost = 0;
-  focusPoll = setInterval(() => { lost = document.hasFocus() ? 0 : lost + 1; if (lost >= 2) closeBar(); }, 100);
   const v = $('urlin');
   v.value = t.url === HOME ? '' : t.url;
   dirty = false;
@@ -209,7 +203,6 @@ function openBar() {
 function closeBar() {
   if (!open) return;
   open = false;
-  clearInterval(focusPoll);
   clearTimeout(closeT);
   seq++;
   document.body.classList.remove('open');
