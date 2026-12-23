@@ -180,6 +180,7 @@
   function savePan() { savePatch({ pan_x: Math.round(S.px), pan_y: Math.round(S.py) }); }
   function applySettings() {
     const s = H.settings;
+    applyWallpaper();
     const e = Number(s.exposure) || 1;
     $('#exp').style.background = e < 1 ? 'rgba(0,0,0,' + (1 - e) + ')' : 'rgba(255,255,255,' + ((e - 1) * 0.35) + ')';
     wp.style.setProperty('--wo', s.opacity);
@@ -898,6 +899,11 @@
       rg('Exposure', Math.round((Number(s.exposure) || 1) * 100), 40, 120, (v) => { s.exposure = v / 100; applySettings(); }, () => savePatch({ exposure: s.exposure })),
       rg('Opacity', Math.round((s.opacity == null ? 1 : Number(s.opacity)) * 100), 20, 100, (v) => { s.opacity = v / 100; applySettings(); }, () => savePatch({ opacity: s.opacity }))
     );
+    const wb = document.createElement('button');
+    wb.className = 'b';
+    wb.textContent = 'Choose wallpaper';
+    wb.onclick = (ev) => openWallpaperPicker(ev.currentTarget);
+    m.append(wb);
     const b = document.createElement('button');
     b.className = 'b';
     b.textContent = 'Reset position';
@@ -906,6 +912,88 @@
     const r = e.target.getBoundingClientRect();
     place(m, r.left, r.bottom + 8);
   };
+
+  // ---------- wallpaper picker: a popup to click or drop an image ----------
+  const WPM = document.createElement('div');
+  WPM.className = 'pop';
+  WPM.id = 'wpick';
+  document.body.append(WPM);
+  const WPI = document.createElement('input');
+  WPI.type = 'file';
+  WPI.accept = 'image/*';
+  WPI.hidden = true;
+  document.body.append(WPI);
+  WPI.addEventListener('change', () => { if (WPI.files && WPI.files[0]) loadWallpaper(WPI.files[0]); WPI.value = ''; });
+
+  function openWallpaperPicker(anchor) {
+    closePops();
+    openPopKey = 'wpick';
+    WPM.replaceChildren();
+    const h = document.createElement('h4');
+    h.textContent = 'Wallpaper';
+    const dz = document.createElement('div');
+    dz.className = 'dz';
+    dz.textContent = 'Drop an image here, or click to choose one';
+    dz.addEventListener('click', () => WPI.click());
+    dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('over'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+    dz.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dz.classList.remove('over');
+      const f = e.dataTransfer && e.dataTransfer.files[0];
+      if (f) loadWallpaper(f);
+    });
+    WPM.append(h, dz);
+    if (String(H.settings.wallpaper || '').startsWith('data:')) {
+      const rm = document.createElement('button');
+      rm.className = 'b';
+      rm.textContent = 'Remove wallpaper';
+      rm.onclick = () => { setWallpaper('ambient'); closePops(); };
+      WPM.append(rm);
+    }
+    const r = anchor.getBoundingClientRect();
+    place(WPM, r.left, r.bottom + 8);
+  }
+  // Downscale to at most 1920 px and save as JPEG, so the saved state stays small.
+  function loadWallpaper(file) {
+    if (!/^image\//.test(file.type)) { toast('That file is not an image'); return; }
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1920 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * k);
+      c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      const data = c.toDataURL('image/jpeg', 0.85);
+      if (data.length > 2.5e6) { toast('That image is too large'); return; }
+      setWallpaper(data);
+      closePops();
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); toast('Could not read that image'); };
+    img.src = url;
+  }
+  function setWallpaper(value) {
+    H.settings.wallpaper = value;
+    savePatch({ wallpaper: value });
+    applyWallpaper();
+  }
+  // A chosen image replaces the gradients; 'ambient' (the default) keeps them.
+  function applyWallpaper() {
+    const s = H.settings;
+    if (String(s.wallpaper || '').startsWith('data:')) {
+      wp.style.backgroundImage = 'url("' + s.wallpaper + '")';
+      wp.style.backgroundSize = 'cover';
+      wp.style.backgroundPosition = 'center';
+      wp.style.filter = 'blur(' + ((Number(s.blur) || 0) * 0.4).toFixed(1) + 'px)';
+    } else {
+      wp.style.backgroundImage = '';
+      wp.style.backgroundSize = '';
+      wp.style.backgroundPosition = '';
+      wp.style.filter = '';
+    }
+  }
 
   // ---------- edit mode toggle ----------
   function setEdit(on) {
