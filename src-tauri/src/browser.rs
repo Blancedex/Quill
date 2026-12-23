@@ -87,6 +87,9 @@ fn from_home() -> &'static Mutex<std::collections::HashSet<u64>> {
 
 /// Focus mode: set while the mouse is at the top edge, which brings the strip back for a moment.
 static FOCUS_PEEK: AtomicBool = AtomicBool::new(false);
+/// True while the address bar in the strip is open. Focus must stay in the strip then: moving it to the page
+/// makes the strip lose focus, and the bar closes itself.
+static BAR_OPEN: AtomicBool = AtomicBool::new(false);
 
 /// Focus mode only applies while the Home tab is showing.
 fn focus_on(app: &AppHandle) -> bool {
@@ -343,7 +346,7 @@ pub fn sync(app: &AppHandle) {
             });
             let z = with(app, |m| m.zoom);
             let _ = wv.set_zoom(z);
-            if app.get_webview("palette").is_none() {
+            if app.get_webview("palette").is_none() && !BAR_OPEN.load(Ordering::SeqCst) {
                 let _ = wv.set_focus();
             }
         }
@@ -1380,11 +1383,19 @@ fn close_overlay(app: &AppHandle, label: &str) {
                 let t = MENU_CLOSED.get_or_init(|| Mutex::new(None));
                 *t.lock().unwrap() = Some(Instant::now());
             }
-            if let Some(wv) = active_webview(app) {
-                let _ = wv.set_focus();
+            if !BAR_OPEN.load(Ordering::SeqCst) {
+                if let Some(wv) = active_webview(app) {
+                    let _ = wv.set_focus();
+                }
             }
         }
     }
+}
+
+/// The strip tells Rust when its address bar opens or closes (see BAR_OPEN).
+#[tauri::command]
+pub fn cmd_bar_open(on: bool) {
+    BAR_OPEN.store(on, Ordering::SeqCst);
 }
 
 /// The three-line menu. Clicking its button while it is open closes it again: the menu
