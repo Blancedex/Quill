@@ -73,6 +73,7 @@ fn main() {
             browser::cmd_suggest,
             browser::cmd_suggest_hide,
             browser::cmd_go_page,
+            browser::cmd_open_full_settings,
         ])
         .on_window_event(|window, event| {
             if window.label() == "main" {
