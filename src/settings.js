@@ -12,6 +12,7 @@ document.querySelectorAll('.ni').forEach((b) => b.addEventListener('click', () =
 }));
 
 const close = () => invoke('cmd_close_overlay', { label: 'settings' });
+$('openfull').addEventListener('click', () => invoke('cmd_open_full_settings'));
 $('x').addEventListener('click', close);
 addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
 
