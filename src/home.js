@@ -1101,7 +1101,7 @@
   }
   $('#pclose').addEventListener('click', () => { panelName = ''; drawPanel(); });
   document.querySelectorAll('#rail button[data-panel]').forEach((b) => b.addEventListener('click', () => openPanel(b.dataset.panel)));
-  $('#rset').addEventListener('click', () => invoke('cmd_open_full_settings'));
+  $('#rset').addEventListener('click', () => invoke('cmd_open_settings'));
 
   // ---------- workspace dock: equal-width segments with a spring pill; focus icon at its end ----------
   function closeCtx() { const c = $('#ctx'); if (c) c.remove(); }
