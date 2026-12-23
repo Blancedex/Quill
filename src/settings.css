@@ -5,22 +5,25 @@ body{padding:28px}
 button,select,input{font:inherit;color:inherit}
 [hidden]{display:none!important}
 /* The window is transparent; this box is the only thing drawn, so its corners are really round. */
-.box{height:100%;display:flex;flex-direction:column;align-items:center;gap:14px;background:var(--bg);border:1px solid rgba(255,255,255,.08);border-radius:28px;overflow:hidden;padding:26px 24px 22px}
-h1{font-size:26px;font-weight:650;letter-spacing:-.01em;text-align:center;flex:none}
-nav{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px;flex:none;max-width:640px}
-.ni{background:none;border:0;padding:7px 13px;border-radius:999px;cursor:pointer;color:var(--dim);font-size:13px}
+.box{height:100%;display:flex;gap:56px;background:var(--bg);border:1px solid rgba(255,255,255,.08);border-radius:28px;overflow:hidden;padding:44px 48px 40px 56px}
+.side{width:200px;flex:none;display:flex;flex-direction:column}
+h1{font-size:40px;font-weight:400;letter-spacing:-.02em;padding:0 0 26px;flex:none;line-height:1.1}
+nav{display:flex;flex-direction:column;gap:2px;flex:none}
+.ni{background:none;border:0;text-align:left;padding:9px 14px;border-radius:12px;cursor:pointer;color:var(--dim);font-size:14px}
 .ni:hover{background:var(--hover);color:var(--fg)}
-.ni.on{background:#2f2d2b;color:var(--fg)}
-main{flex:1;position:relative;min-height:0;width:100%;max-width:640px;background:var(--card);border:1px solid rgba(255,255,255,.06);border-radius:20px;overflow:hidden}
-#x{position:absolute;right:14px;top:14px;width:30px;height:30px;border-radius:50%;border:0;background:#2a2826;cursor:pointer;color:var(--dim);display:grid;place-items:center;z-index:2}
+.ni.on{background:#2a2826;color:var(--fg)}
+main{flex:1;position:relative;min-width:0;min-height:0;background:var(--card);border:1px solid rgba(255,255,255,.06);border-radius:26px;overflow:hidden;align-self:flex-start;height:auto;max-height:100%}
+#x{position:absolute;right:16px;top:16px;width:30px;height:30px;border-radius:50%;border:0;background:#2a2826;cursor:pointer;color:var(--dim);display:grid;place-items:center;z-index:2}
 #x svg{width:12px;height:12px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round}
 #x:hover{background:#383533;color:var(--fg)}
-.body{height:100%;overflow:auto;padding:6px 22px 10px}
+.body{height:100%;overflow:auto;padding:20px 26px 14px}
 .body::-webkit-scrollbar{width:8px}.body::-webkit-scrollbar-thumb{background:#3a3836;border-radius:8px}
 /* Section names read as small grey labels above the card's rows. */
-h2{font-size:12.5px;font-weight:500;color:var(--dim);margin:16px 0 4px;padding-right:44px}
-.row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:60px;border-bottom:1px solid var(--line)}
+h2{font-size:12.5px;font-weight:500;color:var(--dim);margin:0 0 6px;padding-right:44px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:66px;border-bottom:1px solid var(--line)}
 .row:last-child{border-bottom:0}
+.sw{display:flex;gap:10px}
+.sw button{width:24px;height:24px;border-radius:50%;border:1px solid rgba(255,255,255,.12);background:var(--c);cursor:default;padding:0}
 .l{display:flex;flex-direction:column;gap:3px;min-width:0}
 .l b{font-weight:600;font-size:13.5px}
 .l i{font-style:normal;color:var(--dim);font-size:12.5px}
@@ -28,7 +31,7 @@ h2{font-size:12.5px;font-weight:500;color:var(--dim);margin:16px 0 4px;padding-r
 .bs{display:flex;gap:8px}
 input.nm{background:#262422;border:1px solid var(--line);border-radius:10px;padding:6px 10px;width:220px;-webkit-user-select:text;user-select:text}
 /* Sliders sit in one fixed right-hand column so every row lines up. */
-input[type=range]{-webkit-appearance:none;appearance:none;width:180px;flex:none;height:4px;border-radius:4px;background:#3a3836;outline:0}
+input[type=range]{-webkit-appearance:none;appearance:none;width:260px;flex:none;height:4px;border-radius:4px;background:#3a3836;outline:0}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#f1eeea;border:0;cursor:pointer}
 select{background:#262422;border:1px solid var(--line);border-radius:10px;padding:6px 10px}
 .btn{background:#262422;border:1px solid var(--line);border-radius:10px;padding:6px 14px;cursor:pointer;flex:none}
@@ -57,5 +60,5 @@ kbd{color:var(--dim);font:12px inherit}
 
 /* Full Settings page: the same sections, in a Quill tab instead of the overlay. */
 .full body{padding:0}
-.full .box{border:0;border-radius:0;padding:40px 24px 28px}
+.full .box{border:0;border-radius:0;padding:44px 48px 40px 56px}
 .full #x,.full #openfull{display:none}
