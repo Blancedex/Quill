@@ -91,6 +91,7 @@ function homeActive() {
 
 // Copy of Home's wallpaper, positioned so it lines up with the Home webview (numbers come from Home).
 let WP = null;
+let wpHasImg = false;
 function applyWp(p) {
   if (!p || typeof p.W !== 'number') return;
   WP = p;
@@ -111,11 +112,12 @@ function applyWp(p) {
   c.style.transform = 'translate3d(' + p.px + 'px,' + p.py + 'px,0)';
   // Home's image wallpaper: sent only when it changes ('img' present); blur follows Home's blur setting.
   if ('img' in p) {
+    wpHasImg = !!p.img;
     c.style.backgroundImage = p.img ? 'url("' + p.img + '")' : '';
     c.style.backgroundSize = p.img ? 'cover' : '';
     c.style.backgroundPosition = p.img ? 'center' : '';
   }
-  c.style.filter = p.bl ? 'blur(' + p.bl + 'px)' : '';
+  c.style.filter = wpHasImg && p.bl ? 'blur(' + p.bl + 'px)' : '';
   $('expc').style.background = p.exp;
 }
 
@@ -175,6 +177,10 @@ if (isPeek) {
     if (S && !S.pinned) invoke('cmd_peek', { on: true });
   });
 }
+
+let barOpen = false;
+T.event.listen('bar-open', (e) => { barOpen = !!e.payload; });
+document.addEventListener('mousedown', () => { if (barOpen) invoke('cmd_bar_close'); });
 
 invoke('get_state').then((s) => { S = s; render(); });
 T.event.listen('state', (e) => { S = e.payload; render(); });

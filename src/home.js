@@ -171,18 +171,20 @@
     wpImgSent = cur;
     return { img: cur };
   }
+  const LIGHT_G = ['#ebc3a5', '#dcb9a0', '#d2c5b6'];
   function wpSync() {
     if (wpT) return;
     wpT = requestAnimationFrame(() => {
       wpT = 0;
-      const cs = getComputedStyle(document.documentElement);
-      const g = (v) => cs.getPropertyValue(v).trim();
+      const idx = ST && ST.current < SP.length ? ST.current : 0;
+      const g = light ? LIGHT_G : SP[idx];
       const ps = (v, d) => wp.style.getPropertyValue(v) || d;
+      const hasImg = String(H.settings.wallpaper || '').startsWith('data:');
       invoke('cmd_wp_sync', { payload: {
         W: innerWidth, H: innerHeight, hx: SIDE, hy: TOP, px: S.px, py: S.py,
         st: ps('--st', '72%'), st3: ps('--st3', '75%'), wo: ps('--wo', '1'),
-        exp: $('#exp').style.background || 'transparent', light, g: [g('--g1'), g('--g2'), g('--g3')],
-        bl: (Number(H.settings.blur) || 0) * 0.4, ...wpImgField(),
+        exp: $('#exp').style.background || 'transparent', light, g,
+        bl: hasImg ? (Number(H.settings.blur) || 0) * 0.4 : 0, ...wpImgField(),
       } }).catch(() => {});
     });
   }
@@ -224,23 +226,25 @@
   const gctx = gridCanvas.getContext('2d');
   const litCells = new Map();
   let gridDirty = false;
+  let gridW = 0;
+  let gridH = 0;
   function resizeGridCanvas() {
+    if (!S.edit) return;
     const rect = gridCanvas.getBoundingClientRect();
     const dpr = Math.min(devicePixelRatio || 1, 2);
-    const w = Math.max(1, Math.floor(rect.width));
-    const h = Math.max(1, Math.floor(rect.height));
-    gridCanvas.width = Math.floor(w * dpr);
-    gridCanvas.height = Math.floor(h * dpr);
+    gridW = Math.max(1, Math.floor(rect.width));
+    gridH = Math.max(1, Math.floor(rect.height));
+    gridCanvas.width = Math.floor(gridW * dpr);
+    gridCanvas.height = Math.floor(gridH * dpr);
     gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     gridDirty = true;
     kick();
   }
   function touchGridCell(cx0, cy0) {
     if (!S.edit) return;
-    const rect = gridCanvas.getBoundingClientRect();
-    if (cx0 < rect.left || cx0 > rect.right || cy0 < rect.top || cy0 > rect.bottom) return;
-    const cx = Math.floor((cx0 - rect.left) / C);
-    const cy = Math.floor((cy0 - rect.top) / C);
+    if (cx0 < 0 || cx0 > gridW || cy0 < 0 || cy0 > gridH) return;
+    const cx = Math.floor(cx0 / C);
+    const cy = Math.floor(cy0 / C);
     litCells.set(cx + ',' + cy, { cx, cy, a: 1 });
     gridDirty = true;
     kick();
@@ -248,9 +252,8 @@
   function drawGridCanvas() {
     if (!S.edit && litCells.size === 0) return;
     if (!gridDirty && litCells.size === 0) return;
-    const rect = gridCanvas.getBoundingClientRect();
-    const W = rect.width;
-    const Hh = rect.height;
+    const W = gridW;
+    const Hh = gridH;
     gctx.clearRect(0, 0, W, Hh);
     if (S.edit) {
       gctx.beginPath();
@@ -516,6 +519,7 @@
     const m = String(d.getMinutes()).padStart(2, '0');
     const dt = d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
     const n = H.sleeping || 0;
+    const sub = dt + ' \u00b7 ' + n + ' ' + (n === 1 ? 'tab' : 'tabs') + ' sleeping \u00b7 ~' + (H.freed_mb || 0) + ' MB freed (est.)';
     for (const w of S.w) {
       if (w.type !== 'clock') continue;
       const el = E[w.id];
@@ -527,11 +531,13 @@
         q('.mh').setAttribute('transform', 'rotate(' + (d.getMinutes() * 6) + ')');
         q('.sh').setAttribute('transform', 'rotate(' + (d.getSeconds() * 6) + ')');
       } else if (w.face === 'minimal') {
-        q('.g').textContent = greet(h);
-        q('.t2').textContent = tm + ' \u00b7 ' + dt;
+        const g = greet(h);
+        const t2 = tm + ' \u00b7 ' + dt;
+        if (el._g !== g) { q('.g').textContent = g; el._g = g; }
+        if (el._t2 !== t2) { q('.t2').textContent = t2; el._t2 = t2; }
       } else {
-        q('.t').textContent = tm;
-        q('.sub').textContent = dt + ' \u00b7 ' + n + ' ' + (n === 1 ? 'tab' : 'tabs') + ' sleeping \u00b7 ~' + (H.freed_mb || 0) + ' MB freed (est.)';
+        if (el._tm !== tm) { q('.t').textContent = tm; el._tm = tm; }
+        if (el._sub !== sub) { q('.sub').textContent = sub; el._sub = sub; }
       }
     }
   }
@@ -554,10 +560,10 @@
   }, 1000);
   async function refresh() {
     try {
-      const n = await invoke('home_init');
+      const n = await invoke('home_stats');
       H.sleeping = n.sleeping;
       H.freed_mb = n.freed_mb;
-      H.settings.clock_24h = n.settings.clock_24h;
+      H.settings.clock_24h = n.clock_24h;
       drawEngine(n.engine);
       tick();
       statsUpd(true);
@@ -776,6 +782,7 @@
   });
   // Pan the wallpaper by dragging empty background (not over widgets, panels or buttons).
   document.addEventListener('pointerdown', (e) => {
+    if (window.__qBar) invoke('cmd_bar_close');
     if (e.button || e.target.closest('.wg,#dock,#ep,.pop,#rail,#panel,.ctx')) return;
     S.pan = true;
     S.moved = false;
@@ -990,19 +997,24 @@
     applyWallpaper();
   }
   // A chosen image replaces the gradients; 'ambient' (the default) keeps them.
+  let lastWpApplied = null;
   function applyWallpaper() {
     const s = H.settings;
-    if (String(s.wallpaper || '').startsWith('data:')) {
-      wp.style.backgroundImage = 'url("' + s.wallpaper + '")';
-      wp.style.backgroundSize = 'cover';
-      wp.style.backgroundPosition = 'center';
-      wp.style.filter = 'blur(' + ((Number(s.blur) || 0) * 0.4).toFixed(1) + 'px)';
-    } else {
-      wp.style.backgroundImage = '';
-      wp.style.backgroundSize = '';
-      wp.style.backgroundPosition = '';
-      wp.style.filter = '';
+    const cur = String(s.wallpaper || '');
+    const isImg = cur.startsWith('data:');
+    if (lastWpApplied !== cur) {
+      lastWpApplied = cur;
+      if (isImg) {
+        wp.style.backgroundImage = 'url("' + cur + '")';
+        wp.style.backgroundSize = 'cover';
+        wp.style.backgroundPosition = 'center';
+      } else {
+        wp.style.backgroundImage = '';
+        wp.style.backgroundSize = '';
+        wp.style.backgroundPosition = '';
+      }
     }
+    wp.style.filter = isImg ? 'blur(' + ((Number(s.blur) || 0) * 0.4).toFixed(1) + 'px)' : '';
     wpSync();
   }
 
@@ -1021,7 +1033,10 @@
       closePops();
       litCells.clear();
       gridDirty = false;
-      gctx.clearRect(0, 0, gridCanvas.width, gridCanvas.height);
+      gridCanvas.width = 0;
+      gridCanvas.height = 0;
+      gridW = 0;
+      gridH = 0;
       stage.querySelectorAll('.wg').forEach((x) => { delete x.dataset.edge; x.style.cursor = ''; });
     }
   }
@@ -1204,16 +1219,19 @@
   }
 
   // Rust pushes state straight into this page (it has no event access).
+  let lastSpace = -1;
   window.__qState = (s) => {
     ST = s;
     document.body.classList.toggle('focus', !!s.focus);
     const moved = syncTop();
     drawEngine(s.engine);
     drawDock();
-    tint();
+    const spaceChanged = s.current !== lastSpace;
+    lastSpace = s.current;
+    if (spaceChanged) tint();
     if (moved && S.ready) { resizeGridCanvas(); reposition(); }
     if (panelName === 'bookmarks') drawPanel();
-    wpSync();
+    if (moved && !spaceChanged) wpSync();
   };
   window.__qHome = (s) => {
     const w = H.settings.widgets;

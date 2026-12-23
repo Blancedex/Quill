@@ -26,12 +26,13 @@ button, input, textarea { font: inherit; color: inherit; }
 body:not(.ready) #stage, body:not(.ready) #rail, body:not(.ready) #dock { visibility: hidden; }
 
 /* ---- wallpaper and grain ---- */
-#wp { position: fixed; inset: -20%; z-index: 0; will-change: transform; opacity: var(--wo, 1);
+#wp { position: fixed; inset: -20%; z-index: 0; opacity: var(--wo, 1);
   background:
     radial-gradient(45% 40% at 68% 28%, var(--g1), transparent var(--st, 72%)),
     radial-gradient(50% 45% at 24% 76%, var(--g2), transparent var(--st, 72%)),
     radial-gradient(35% 35% at 54% 52%, var(--g3), transparent var(--st3, 75%)),
     var(--base); }
+body.pan #wp { will-change: transform; }
 #exp { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
 #grain { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: .06; background-repeat: repeat; }
 #gridCanvas { position: fixed; left: 0; top: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; opacity: 0; transition: opacity .25s ease; }
@@ -43,15 +44,15 @@ body.edit #gridCanvas { opacity: 1; }
 #stage { position: fixed; left: 0; right: 0; top: calc(var(--top) * -1); height: calc(100% + var(--top)); z-index: 10; pointer-events: none; }
 .wg { position: absolute; left: 0; top: 0; pointer-events: auto; padding: 1em 1.2em; display: flex; flex-direction: column;
   justify-content: center; font-size: calc(14px * var(--ws, 1)); border-radius: var(--wr, 22px); border: 1px solid transparent;
-  will-change: transform, width, height; translate: var(--dx, 0px) 0;
+  translate: var(--dx, 0px) 0;
   transition: translate .5s cubic-bezier(.34, 1.25, .5, 1); }
 .s-glass { background: color-mix(in srgb, var(--panel) calc(var(--wop, .55) * 100%), transparent); border-color: var(--line); box-shadow: var(--sh); }
 .s-solid { background: var(--panel); border-color: var(--line); box-shadow: var(--sh); }
-.wg.drag { cursor: grabbing !important; z-index: 999 !important; transition: none; }
+.wg.drag { cursor: grabbing !important; z-index: 999 !important; transition: none; will-change: transform; }
 .wg.drag.s-glass, .wg.drag.s-solid { background: var(--drag-fill) !important; }
 body.edit .wg { cursor: grab; outline: 1px dashed var(--dim); outline-offset: 3px; }
 body.edit .wg .wb { pointer-events: none !important; user-select: none !important; }
-.wg.resizing { z-index: 999 !important; outline-color: var(--fg); transition: none; }
+.wg.resizing { z-index: 999 !important; outline-color: var(--fg); transition: none; will-change: transform; }
 .wg.springing { transition: width .38s cubic-bezier(.34, 1.56, .64, 1), height .38s cubic-bezier(.34, 1.56, .64, 1),
   transform .38s cubic-bezier(.34, 1.56, .64, 1), translate .5s cubic-bezier(.34, 1.25, .5, 1); }
 body.edit .wg[data-edge] { outline-color: var(--mut); }
@@ -173,7 +174,7 @@ body.edit .eng { display: inline-flex; align-items: center; pointer-events: auto
   background: color-mix(in srgb, var(--panel) 80%, transparent); border: 1px solid var(--line); box-shadow: var(--sh); transition: opacity .25s; }
 #dock .seg { background: none; font-size: 14px; }
 #dock .seg button { padding: .5em 1.2em; }
-.plus { width: 34px; border: 0; border-radius: 50%; background: none; color: var(--mut); cursor: pointer; font-size: 18px; display: grid; place-items: center;
+.plus { width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: var(--mut); cursor: pointer; font-size: 18px; display: grid; place-items: center; flex: none;
   transition: background .2s, transform .35s cubic-bezier(.34, 1.6, .5, 1); }
 .plus:hover { background: var(--hov); color: var(--fg); }
 .plus:active { transform: scale(.85); }

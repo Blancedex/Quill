@@ -61,6 +61,7 @@ const activeTab = () => (S ? S.tabs.find((x) => x.id === S.active_tab) : null);
 
 function chip(t, active) {
   const c = document.createElement('div');
+  c.dataset.id = String(t.id);
   c.className = 'chip' + (active ? ' active' : '') + (t.asleep ? ' asleep' : '') + (t.loading ? ' loading' : '');
   const title = t.url === HOME ? 'Home' : (t.title || shown(t.url));
   c.setAttribute('aria-label', title);
@@ -87,6 +88,9 @@ function chip(t, active) {
   return c;
 }
 
+let lastTabsKey = '';
+let lastActiveShown = null;
+let wasHoriz = null;
 function render() {
   if (!S) return;
   const horizontal = S.layout === 'horizontal';
@@ -95,7 +99,17 @@ function render() {
   // The window buttons live in the tab row when there is one, otherwise in the toolbar row.
   const dest = $(horizontal ? 'win1' : 'win2');
   if ($('win').parentNode !== dest) dest.appendChild($('win'));
-  if (horizontal) $('tabs').replaceChildren(...S.tabs.map((t) => chip(t, t.id === S.active_tab)));
+  if (horizontal) {
+    const tkey = JSON.stringify(S.tabs.map((t) => [t.id, t.title, t.url, t.loading, t.asleep]));
+    if (tkey !== lastTabsKey || wasHoriz !== horizontal) {
+      lastTabsKey = tkey;
+      $('tabs').replaceChildren(...S.tabs.map((t) => chip(t, t.id === S.active_tab)));
+    } else if (lastActiveShown !== S.active_tab) {
+      const activeStr = String(S.active_tab);
+      for (const el of $('tabs').children) el.classList.toggle('active', el.dataset.id === activeStr);
+    }
+    lastActiveShown = S.active_tab;
+  }
 
   const t = activeTab();
   const home = !t || t.url === HOME;
@@ -108,12 +122,14 @@ function render() {
   $('forward').disabled = home;
   $('reload').disabled = home;
   $('lay').setAttribute('d', horizontal ? 'M3.5 10h17' : 'M9 5v14');
-  // The wallpaper copy only follows Home's geometry; it needs the new layout numbers.
-  if (WP) applyWp(WP);
+  // The wallpaper copy only follows Home's geometry; re-apply only when layout switches.
+  if (WP && wasHoriz !== horizontal) applyWp(WP);
+  wasHoriz = horizontal;
 }
 
 // ---------- wallpaper copy (numbers come from Home through Rust) ----------
 let WP = null;
+let wpHasImg = false;
 function applyWp(p) {
   if (!p || typeof p.W !== 'number') return;
   WP = p;
@@ -132,11 +148,12 @@ function applyWp(p) {
   c.style.transform = 'translate3d(' + p.px + 'px,' + p.py + 'px,0)';
   // Home's image wallpaper: sent only when it changes ('img' present); blur follows Home's blur setting.
   if ('img' in p) {
+    wpHasImg = !!p.img;
     c.style.backgroundImage = p.img ? 'url("' + p.img + '")' : '';
     c.style.backgroundSize = p.img ? 'cover' : '';
     c.style.backgroundPosition = p.img ? 'center' : '';
   }
-  c.style.filter = p.bl ? 'blur(' + p.bl + 'px)' : '';
+  c.style.filter = wpHasImg && p.bl ? 'blur(' + p.bl + 'px)' : '';
   $('expc').style.background = p.exp;
 }
 
@@ -185,6 +202,12 @@ async function query() {
   if (sel >= rows().length) sel = 0;
   pushSuggest();
 }
+function grabInput() {
+  if (!open) return;
+  const v = $('urlin');
+  if (document.activeElement !== v) v.focus();
+  if (!dirty && v.value && v.selectionEnd - v.selectionStart !== v.value.length) v.select();
+}
 function openBar() {
   const t = activeTab();
   if (open || !S || !t) return;
@@ -199,12 +222,9 @@ function openBar() {
   hint();
   v.focus();
   v.select();
-  // Typing mode has to start on its own. The input can lose focus while the pill is still
-  // opening, so take it back on the next frames until it sticks.
-  const grab = () => { if (open && document.activeElement !== v) { v.focus(); v.select(); } };
-  requestAnimationFrame(grab);
-  setTimeout(grab, 60);
-  setTimeout(grab, 200);
+  requestAnimationFrame(grabInput);
+  setTimeout(grabInput, 40);
+  setTimeout(grabInput, 120);
   query();
 }
 function closeBar() {
@@ -235,14 +255,19 @@ $('urlin').addEventListener('keydown', (e) => {
   else if (e.key === 'Escape') { e.preventDefault(); closeBar(); }
 });
 // Losing focus closes the bar after a short pause (the suggestions popup never takes focus, so this only
-// guards against a blur that comes right before a click). 60 ms, was 250 ms: the bar closed late when clicking out.
+// guards against a blur that comes right before a click).
 $('urlin').addEventListener('blur', () => { clearTimeout(closeT); closeT = setTimeout(() => { if (!document.hasFocus()) closeBar(); }, 60); });
 $('urlin').addEventListener('focus', () => clearTimeout(closeT));
 $('pill').addEventListener('click', openBar);
+document.addEventListener('mousedown', (e) => {
+  if (open && !e.target.closest('#pillbox')) closeBar();
+});
+// If the strip regains focus (e.g. after cmd_suggest restores focus), keep the input active.
+addEventListener('focus', () => { if (open) grabInput(); });
 // If the strip loses window focus while the bar is open (a click went to the page), close it.
-// A click that the bar's own input already handles is covered by the input's blur above.
 addEventListener('blur', () => { if (open) setTimeout(() => { if (open && !document.hasFocus()) closeBar(); }, 60); });
 T.event.listen('urlbar', () => openBar());
+T.event.listen('bar-close', () => closeBar());
 
 $('back').addEventListener('click', () => invoke('cmd_back'));
 $('forward').addEventListener('click', () => invoke('cmd_forward'));
@@ -257,11 +282,35 @@ $('wclose').addEventListener('click', () => invoke('cmd_win_close'));
 
 // Drag the window by any empty part of the strip; double-click toggles maximize.
 // A double-click has to be caught on the second mousedown: a native drag swallows the click.
+let drag = null;
+let dragRaf = 0;
 $('strip').addEventListener('mousedown', (e) => {
   if (e.button !== 0 || e.target.closest('button, input, #pillbox, .rz, .chip')) return;
-  if (e.detail === 2) invoke('cmd_win_max');
-  else invoke('cmd_win_drag');
+  e.preventDefault();
+  if (e.detail === 2) {
+    drag = null;
+    invoke('cmd_win_max');
+    return;
+  }
+  drag = { sx: e.screenX, sy: e.screenY };
+  invoke('cmd_win_drag_start');
+  invoke('cmd_win_drag');
 });
+addEventListener('mousemove', (e) => {
+  if (!drag) return;
+  if (!(e.buttons & 1)) { drag = null; return; }
+  const dx = e.screenX - drag.sx;
+  const dy = e.screenY - drag.sy;
+  const sx = e.screenX;
+  const sy = e.screenY;
+  if (dragRaf) cancelAnimationFrame(dragRaf);
+  dragRaf = requestAnimationFrame(() => {
+    dragRaf = 0;
+    if (drag) invoke('cmd_win_drag_step', { dx, dy, sx, sy });
+  });
+});
+addEventListener('mouseup', () => { drag = null; });
+addEventListener('blur', () => { drag = null; });
 
 // Resize grips along the top edge and the top corners.
 const GRIPS = { 'rz-t': 'n', 'rz-l': 'w', 'rz-r': 'e', 'rz-tl': 'nw', 'rz-tr': 'ne' };
@@ -273,10 +322,15 @@ document.querySelectorAll('.rz').forEach((g) => {
 });
 
 // The maximize button shows a different icon while the window is maximized.
+let maxT = 0;
 async function syncMax() {
   try { document.body.classList.toggle('max', await invoke('cmd_win_is_max')); } catch (_) {}
 }
-addEventListener('resize', () => { syncMax(); if (open) pushSuggest(); });
+addEventListener('resize', () => {
+  clearTimeout(maxT);
+  maxT = setTimeout(syncMax, 120);
+  if (open) pushSuggest();
+});
 
 function onState(s) {
   const was = activeTab();

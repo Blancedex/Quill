@@ -14,8 +14,11 @@
   ]);
 
   const isBlocked = (raw) => {
+    if (!raw || typeof raw !== 'string') return false;
+    if (raw[0] === '#' || raw.startsWith('data:') || raw.startsWith('blob:') || raw.startsWith('about:')) return false;
+    if (!raw.startsWith('http://') && !raw.startsWith('https://') && !raw.startsWith('//')) return false;
     try {
-      let h = new URL(String(raw), location.href).hostname;
+      let h = new URL(raw, location.href).hostname;
       while (h) {
         if (BLOCKED.has(h)) return true;
         const i = h.indexOf('.');
@@ -67,11 +70,12 @@
   };
 
   // elements that arrive through the HTML parser
+  const hit = (el) => el.src && isBlocked(el.src) && el.remove();
   const sweep = (node) => {
     if (node.nodeType !== 1) return;
-    const hit = (el) => el.src && isBlocked(el.src) && el.remove();
-    if (node.matches && node.matches('script[src],iframe[src],img[src]')) hit(node);
-    if (node.querySelectorAll) node.querySelectorAll('script[src],iframe[src],img[src]').forEach(hit);
+    const tag = node.tagName;
+    if (tag === 'SCRIPT' || tag === 'IFRAME' || tag === 'IMG') hit(node);
+    if (node.firstElementChild) node.querySelectorAll('script[src],iframe[src],img[src]').forEach(hit);
   };
   new MutationObserver((records) => {
     for (const r of records) r.addedNodes.forEach(sweep);

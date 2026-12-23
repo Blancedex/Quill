@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::{HashMap, HashSet},
     path::PathBuf,
-    sync::Mutex,
+    sync::{Condvar, Mutex, OnceLock},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use url::Url;
@@ -208,6 +208,15 @@ pub struct HomeInit {
     pub engine: String,
 }
 
+/// Lightweight periodic update for Home without cloning wallpaper/widgets JSON.
+#[derive(Serialize)]
+pub struct HomeStats {
+    pub sleeping: usize,
+    pub freed_mb: usize,
+    pub clock_24h: bool,
+    pub engine: String,
+}
+
 #[derive(Serialize)]
 pub struct Item {
     pub kind: &'static str, // "tab" | "bookmark" | "history"
@@ -243,23 +252,12 @@ impl Model {
         }
     }
 
-    fn write_atomic(&self, name: &str, bytes: Vec<u8>) {
-        let tmp = self.dir.join(format!("{name}.tmp"));
-        if std::fs::write(&tmp, bytes).is_ok() {
-            let _ = std::fs::rename(tmp, self.dir.join(name));
-        }
-    }
-
     pub fn save(&self) {
-        if let Ok(b) = serde_json::to_vec(&self.data) {
-            self.write_atomic("state.json", b);
-        }
+        save_queue_push(&self.dir, Some(self.data.clone()), None);
     }
 
     pub fn save_history(&self) {
-        if let Ok(b) = serde_json::to_vec(&self.history) {
-            self.write_atomic("history.json", b);
-        }
+        save_queue_push(&self.dir, None, Some(self.history.clone()));
     }
 
     pub fn new_id(&mut self) -> u64 {
@@ -392,18 +390,31 @@ impl Model {
         }
     }
 
-    pub fn home_init(&self) -> HomeInit {
-        let sleeping = self
-            .data
+    fn sleeping_count(&self) -> usize {
+        self.data
             .spaces
             .iter()
             .flat_map(|s| s.tabs.iter())
             .filter(|t| t.url != HOME_URL && self.slept.contains(&t.id))
-            .count();
+            .count()
+    }
+
+    pub fn home_init(&self) -> HomeInit {
+        let sleeping = self.sleeping_count();
         HomeInit {
             settings: self.data.home.clone(),
             sleeping,
             freed_mb: sleeping * 90,
+            engine: self.data.engine.clone(),
+        }
+    }
+
+    pub fn home_stats(&self) -> HomeStats {
+        let sleeping = self.sleeping_count();
+        HomeStats {
+            sleeping,
+            freed_mb: sleeping * 90,
+            clock_24h: self.data.home.clock_24h,
             engine: self.data.engine.clone(),
         }
     }
@@ -487,4 +498,85 @@ pub fn resolve_input(input: &str, engine: &str) -> Option<Url> {
         }
     }
     Url::parse_with_params(engine_base(engine), &[("q", s)]).ok()
+}
+
+struct SaveQueue {
+    dir: Option<PathBuf>,
+    data: Option<Data>,
+    history: Option<Vec<HistoryItem>>,
+    writing: bool,
+}
+
+static SAVE_Q: OnceLock<(Mutex<SaveQueue>, Condvar)> = OnceLock::new();
+
+fn save_sync() -> &'static (Mutex<SaveQueue>, Condvar) {
+    SAVE_Q.get_or_init(|| {
+        std::thread::spawn(|| save_worker());
+        (
+            Mutex::new(SaveQueue {
+                dir: None,
+                data: None,
+                history: None,
+                writing: false,
+            }),
+            Condvar::new(),
+        )
+    })
+}
+
+fn write_atomic(dir: &PathBuf, name: &str, bytes: Vec<u8>) {
+    let tmp = dir.join(format!("{name}.tmp"));
+    if std::fs::write(&tmp, bytes).is_ok() {
+        let _ = std::fs::rename(tmp, dir.join(name));
+    }
+}
+
+fn save_worker() {
+    let (lock, cv) = save_sync();
+    loop {
+        let (dir, data, history) = {
+            let mut q = lock.lock().unwrap();
+            while q.data.is_none() && q.history.is_none() {
+                q = cv.wait(q).unwrap();
+            }
+            q.writing = true;
+            (q.dir.clone(), q.data.take(), q.history.take())
+        };
+        if let Some(dir) = dir {
+            if let Some(d) = data {
+                if let Ok(b) = serde_json::to_vec(&d) {
+                    write_atomic(&dir, "state.json", b);
+                }
+            }
+            if let Some(h) = history {
+                if let Ok(b) = serde_json::to_vec(&h) {
+                    write_atomic(&dir, "history.json", b);
+                }
+            }
+        }
+        let mut q = lock.lock().unwrap();
+        q.writing = false;
+        cv.notify_all();
+    }
+}
+
+fn save_queue_push(dir: &PathBuf, data: Option<Data>, history: Option<Vec<HistoryItem>>) {
+    let (lock, cv) = save_sync();
+    let mut q = lock.lock().unwrap();
+    q.dir = Some(dir.clone());
+    if let Some(d) = data {
+        q.data = Some(d);
+    }
+    if let Some(h) = history {
+        q.history = Some(h);
+    }
+    cv.notify_all();
+}
+
+pub fn flush_saves() {
+    let Some((lock, cv)) = SAVE_Q.get() else { return };
+    let mut q = lock.lock().unwrap();
+    while q.data.is_some() || q.history.is_some() || q.writing {
+        q = cv.wait(q).unwrap();
+    }
 }

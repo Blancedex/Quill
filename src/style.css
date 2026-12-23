@@ -23,7 +23,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 input, select { font: inherit; color: inherit; }
 .hidden { display: none !important; }
 
-#wpc { position: fixed; z-index: 0; display: none; will-change: transform; opacity: var(--wo, 1);
+#wpc { position: fixed; z-index: 0; display: none; opacity: var(--wo, 1);
   background:
     radial-gradient(45% 40% at 68% 28%, var(--g1), transparent var(--st, 72%)),
     radial-gradient(50% 45% at 24% 76%, var(--g2), transparent var(--st, 72%)),
@@ -56,7 +56,8 @@ body.page .row.active { background: var(--tab); }
 .row.asleep { opacity: .45; }
 .sleepdot { width: 7px; height: 7px; flex: none; border-radius: 50%; border: 1.3px solid var(--mut); margin-right: 20px; }
 .row.new { flex: 1; height: 32px; }
-.new .plus { width: 16px; text-align: center; font-size: 16px; line-height: 1; }
+.new .plus { width: 16px; height: 16px; display: grid; place-items: center; flex: none; }
+.new .plus svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .new kbd { font: 11px inherit; color: var(--dim); margin-left: auto; }
 .pin { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; color: var(--mut); flex: none; }
 .pin:hover { background: var(--hov); color: var(--fg); }

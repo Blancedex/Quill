@@ -27,6 +27,7 @@ fn main() {
             browser::palette_close,
             browser::palette_resize,
             browser::home_init,
+            browser::home_stats,
             browser::home_search,
             browser::home_open,
             browser::cmd_set_home,
@@ -51,6 +52,8 @@ fn main() {
             browser::cmd_toggle_sidebar,
             browser::cmd_peek,
             browser::cmd_win_drag,
+            browser::cmd_win_drag_start,
+            browser::cmd_win_drag_step,
             browser::cmd_win_min,
             browser::cmd_win_max,
             browser::cmd_win_close,
@@ -72,6 +75,7 @@ fn main() {
             browser::cmd_suggest_hide,
             browser::cmd_go_page,
             browser::cmd_bar_open,
+            browser::cmd_bar_close,
             browser::cmd_open_full_settings,
         ])
         .on_window_event(|window, event| {
@@ -95,6 +99,7 @@ fn main() {
             let window = WindowBuilder::new(app, "main")
                 .title("Quill")
                 .decorations(false)
+                .shadow(false)
                 .theme(Some(Theme::Dark))
                 .background_color(CHROME_BG)
                 .inner_size(1280.0, 820.0)
@@ -143,6 +148,11 @@ fn main() {
             browser::start_sleeper(&handle);
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Quill");
+        .build(tauri::generate_context!())
+        .expect("error while building Quill")
+        .run(|_app, event| {
+            if let tauri::RunEvent::Exit = event {
+                model::flush_saves();
+            }
+        });
 }

@@ -4,13 +4,13 @@
 
 use crate::model::*;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent, WebviewBuilder};
 use tauri::window::Color;
 use tauri::{
-    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Position, Rect, Size, Url, Webview,
-    WebviewUrl, WebviewWindowBuilder, Window,
+    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, PhysicalPosition, Position, Rect,
+    Size, Url, Webview, WebviewUrl, WebviewWindowBuilder, Window,
 };
 
 const INIT_JS: &str = include_str!("inject.js");
@@ -217,34 +217,55 @@ fn ctx(app: &AppHandle) -> Ctx {
     })
 }
 
-static LAYOUT_PENDING: AtomicBool = AtomicBool::new(false);
-static LAST_LAYOUT: OnceLock<Mutex<Instant>> = OnceLock::new();
+struct LayoutSignal {
+    state: Mutex<(bool, Instant)>,
+    cv: Condvar,
+}
 
-/// Window resize events fire for every pixel. This runs at most one layout per ~16 ms
-/// (one frame) and always finishes with a layout for the last size.
-pub fn request_layout(app: &AppHandle) {
-    const GAP: Duration = Duration::from_millis(16);
-    let last = LAST_LAYOUT.get_or_init(|| {
-        Mutex::new(Instant::now().checked_sub(Duration::from_secs(1)).unwrap_or_else(Instant::now))
-    });
-    let wait = GAP.checked_sub(last.lock().unwrap().elapsed());
-    match wait {
-        None => {
-            *last.lock().unwrap() = Instant::now();
-            layout(app);
-        }
-        Some(rem) => {
-            if !LAYOUT_PENDING.swap(true, Ordering::SeqCst) {
-                let a = app.clone();
-                std::thread::spawn(move || {
-                    std::thread::sleep(rem);
-                    LAYOUT_PENDING.store(false, Ordering::SeqCst);
-                    *last.lock().unwrap() = Instant::now();
-                    layout(&a);
-                });
+static LAYOUT_SIG: OnceLock<LayoutSignal> = OnceLock::new();
+
+fn layout_worker(app: &AppHandle) {
+    const GAP: Duration = Duration::from_millis(28);
+    let sig = LAYOUT_SIG.get().expect("layout signal initialized");
+    loop {
+        let wait = {
+            let mut st = sig.state.lock().unwrap();
+            while !st.0 {
+                st = sig.cv.wait(st).unwrap();
             }
+            GAP.checked_sub(st.1.elapsed())
+        };
+        if let Some(rem) = wait {
+            std::thread::sleep(rem);
         }
+        {
+            let mut st = sig.state.lock().unwrap();
+            st.0 = false;
+            st.1 = Instant::now();
+        }
+        layout(app);
     }
+}
+
+/// Window resize events fire for every pixel inside WM_SIZE. Coalesce them on one
+/// background worker thread (~28 ms cadence) without spawning threads or blocking WM_SIZE.
+pub fn request_layout(app: &AppHandle) {
+    let sig = LAYOUT_SIG.get_or_init(|| {
+        let a = app.clone();
+        std::thread::spawn(move || layout_worker(&a));
+        LayoutSignal {
+            state: Mutex::new((
+                false,
+                Instant::now()
+                    .checked_sub(Duration::from_secs(1))
+                    .unwrap_or_else(Instant::now),
+            )),
+            cv: Condvar::new(),
+        }
+    });
+    let mut st = sig.state.lock().unwrap();
+    st.0 = true;
+    sig.cv.notify_one();
 }
 
 /// Put every webview where it belongs. Only the active tab is shown.
@@ -277,16 +298,14 @@ pub fn layout(app: &AppHandle) {
             set_vis(&st, false);
         }
     }
-    if let Some(sb) = app.get_webview("sidebar") {
-        if side > 0.0 {
+    if side > 0.0 {
+        if let Some(sb) = app.get_webview("sidebar") {
             put(&sb, 0.0, top, side, body_h);
             set_vis(&sb, true);
-        } else {
-            set_vis(&sb, false);
         }
     }
     if let Some(pk) = app.get_webview("peek") {
-        let _ = pk.set_bounds(rect(0.0, top, SIDEBAR_W, body_h));
+        put(&pk, 0.0, top, SIDEBAR_W, body_h);
     }
     if let Some(e) = app.get_webview("edge-l") {
         put(&e, 0.0, top, RESIZE_W, body_h);
@@ -317,10 +336,15 @@ pub fn layout(app: &AppHandle) {
             }
         }
     }
+    if side <= 0.0 {
+        if let Some(sb) = app.get_webview("sidebar") {
+            set_vis(&sb, false);
+        }
+    }
     if let Some(p) = app.get_webview("palette") {
         let pw = (w - 40.0).min(640.0);
         let pill = (top - TABS_H).max(6.0);
-        let _ = p.set_bounds(rect((w - pw) / 2.0, pill, pw, c.palette_h));
+        put(&p, (w - pw) / 2.0, pill, pw, c.palette_h);
     }
 }
 
@@ -340,19 +364,22 @@ pub fn sync(app: &AppHandle) {
     layout(app);
     if let Some((tab, _)) = active {
         if let Some(wv) = app.get_webview(&label_of(&tab)) {
-            with(app, |m| {
-                m.awake.insert(tab.id);
-                m.slept.remove(&tab.id);
+            let changed = with(app, |m| {
+                let awake_new = m.awake.insert(tab.id);
+                let slept_removed = m.slept.remove(&tab.id);
                 m.last_active.insert(tab.id, Instant::now());
+                awake_new || slept_removed
             });
             let z = with(app, |m| m.zoom);
             let _ = wv.set_zoom(z);
             if app.get_webview("palette").is_none() && !BAR_OPEN.load(Ordering::SeqCst) {
                 let _ = wv.set_focus();
             }
+            if changed {
+                push_state(app);
+            }
         }
     }
-    push_state(app);
 }
 
 pub fn boot(app: &AppHandle) {
@@ -908,6 +935,7 @@ pub fn toggle_sidebar(app: &AppHandle) {
     if let Some(p) = app.get_webview("peek") {
         let _ = p.close();
     }
+    forget("peek");
     layout(app);
     push_state(app);
 }
@@ -918,6 +946,7 @@ pub fn set_peek(app: &AppHandle, on: bool) {
         if let Some(p) = app.get_webview("peek") {
             let _ = p.close();
         }
+        forget("peek");
         return;
     }
     if with(app, |m| m.data.pinned) || app.get_webview("peek").is_some() || horizontal(app) || focus_on(app) {
@@ -937,6 +966,9 @@ pub fn set_peek(app: &AppHandle, on: bool) {
 
 /// Ctrl+L: the strip turns its address pill into the input (the old command bar is no longer used).
 pub fn open_urlbar(app: &AppHandle) {
+    if let Some(st) = app.get_webview("strip") {
+        let _ = st.set_focus();
+    }
     let _ = app.emit("urlbar", "current");
 }
 
@@ -974,6 +1006,7 @@ pub fn close_palette(app: &AppHandle) {
     if let Some(p) = app.get_webview("palette") {
         let _ = p.close();
     }
+    forget("palette");
     if let Some(wv) = active_webview(app) {
         let _ = wv.set_focus();
     }
@@ -1017,6 +1050,11 @@ pub fn get_state(state: State) -> Snapshot {
 #[tauri::command]
 pub fn home_init(state: State) -> HomeInit {
     state.0.lock().unwrap().home_init()
+}
+
+#[tauri::command]
+pub fn home_stats(state: State) -> HomeStats {
+    state.0.lock().unwrap().home_stats()
 }
 
 /// Search box on Home: an address or a query, opened in this tab.
@@ -1216,10 +1254,54 @@ pub async fn cmd_peek(app: AppHandle, on: bool) {
 
 // ---------- window chrome (there is no native title bar; see strip.html) ----------
 
+static DRAG_ORIGIN: OnceLock<Mutex<Option<(i32, i32)>>> = OnceLock::new();
+
 #[tauri::command]
 pub async fn cmd_win_drag(app: AppHandle) {
     if let Some(w) = app.get_window("main") {
         let _ = w.start_dragging();
+    }
+}
+
+#[tauri::command]
+pub fn cmd_win_drag_start(app: AppHandle) {
+    let origin = DRAG_ORIGIN.get_or_init(|| Mutex::new(None));
+    let pos = app
+        .get_window("main")
+        .and_then(|w| w.outer_position().ok())
+        .map(|p| (p.x, p.y));
+    *origin.lock().unwrap() = pos;
+}
+
+#[tauri::command]
+pub fn cmd_win_drag_step(app: AppHandle, dx: f64, dy: f64, sx: f64, sy: f64) {
+    let Some(w) = app.get_window("main") else { return };
+    let sf = w.scale_factor().unwrap_or(1.0);
+    let origin = DRAG_ORIGIN.get_or_init(|| Mutex::new(None));
+    if w.is_maximized().unwrap_or(false) {
+        if dx.hypot(dy) < 4.0 {
+            return;
+        }
+        let _ = w.unmaximize();
+        let width = w
+            .outer_size()
+            .map(|s| s.width as f64)
+            .unwrap_or(1280.0 * sf);
+        let nx = ((sx * sf) - width / 2.0).round() as i32;
+        let ny = ((sy * sf) - 18.0 * sf).max(0.0).round() as i32;
+        let _ = w.set_position(PhysicalPosition::new(nx, ny));
+        *origin.lock().unwrap() = Some((
+            nx - (dx * sf).round() as i32,
+            ny - (dy * sf).round() as i32,
+        ));
+        return;
+    }
+    let start = *origin.lock().unwrap();
+    if let Some((ox, oy)) = start {
+        let _ = w.set_position(PhysicalPosition::new(
+            ox + (dx * sf).round() as i32,
+            oy + (dy * sf).round() as i32,
+        ));
     }
 }
 
@@ -1393,8 +1475,19 @@ fn close_overlay(app: &AppHandle, label: &str) {
 
 /// The strip tells Rust when its address bar opens or closes (see BAR_OPEN).
 #[tauri::command]
-pub fn cmd_bar_open(on: bool) {
+pub fn cmd_bar_open(app: AppHandle, on: bool) {
     BAR_OPEN.store(on, Ordering::SeqCst);
+    let _ = app.emit("bar-open", on);
+    home_eval(&app, format!("window.__qBar={on}"));
+}
+
+#[tauri::command]
+pub fn cmd_bar_close(app: AppHandle) {
+    if BAR_OPEN.swap(false, Ordering::SeqCst) {
+        let _ = app.emit("bar-open", false);
+        home_eval(&app, "window.__qBar=false".to_string());
+        let _ = app.emit("bar-close", ());
+    }
 }
 
 /// The three-line menu. Clicking its button while it is open closes it again: the menu
@@ -1421,6 +1514,7 @@ pub fn open_menu(app: &AppHandle) {
         }
         let _ = m.show();
         let _ = m.set_focus();
+        let _ = app.emit("menu-open", ());
     } else {
         build_menu(app, true);
     }
@@ -1551,12 +1645,13 @@ pub async fn cmd_set_layout(app: AppHandle, name: String) {
     if let Some(p) = app.get_webview("peek") {
         let _ = p.close();
     }
+    forget("peek");
     with(&app, |m| {
         m.data.layout = name;
         m.save();
     });
-    layout(&app);
     push_state(&app);
+    layout(&app);
 }
 
 /// Focus mode: the mouse touched the top edge (show the strip) or left the strip (hide it).
@@ -1584,13 +1679,25 @@ pub fn home_history(state: State) -> Vec<HistoryItem> {
 /// Change some Home settings (blur, pan, widgets, ...). Other fields are left alone.
 #[tauri::command]
 pub async fn cmd_home_patch(app: AppHandle, patch: serde_json::Value) {
+    let has_wp = patch.get("wallpaper").is_some();
+    let has_widgets = patch.get("widgets").is_some();
     let home = with(&app, |m| {
         m.patch_home(patch);
         m.save();
         m.data.home.clone()
     });
-    if let Ok(j) = serde_json::to_string(&home) {
-        home_eval(&app, format!("window.__qHome&&window.__qHome({j})"));
+    if let Ok(mut val) = serde_json::to_value(&home) {
+        if let Some(obj) = val.as_object_mut() {
+            if !has_wp {
+                obj.remove("wallpaper");
+            }
+            if !has_widgets {
+                obj.remove("widgets");
+            }
+        }
+        if let Ok(j) = serde_json::to_string(&val) {
+            home_eval(&app, format!("window.__qHome&&window.__qHome({j})"));
+        }
     }
 }
 

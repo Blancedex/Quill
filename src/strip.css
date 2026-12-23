@@ -21,7 +21,7 @@ body.home { background: var(--base); }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 
 /* Wallpaper copy: same gradients as Home's #wp, positioned by strip.js from the numbers Home sends. */
-#wpc { position: fixed; z-index: 0; display: none; will-change: transform; opacity: var(--wo, 1);
+#wpc { position: fixed; z-index: 0; display: none; opacity: var(--wo, 1);
   background:
     radial-gradient(45% 40% at 68% 28%, var(--g1), transparent var(--st, 72%)),
     radial-gradient(50% 45% at 24% 76%, var(--g2), transparent var(--st, 72%)),
@@ -45,7 +45,7 @@ body.snap #pillbox { transition: none !important; }
 /* ---- tab row (horizontal layout) ---- */
 #row1 { display: none; align-items: flex-end; height: 34px; padding: 0 0 0 10px; gap: 4px; flex: none; background: var(--tabbar); transition: background-color .3s ease; }
 body.h #row1 { display: flex; }
-#tabs { display: flex; align-items: flex-end; gap: 2px; flex: 0 1 auto; min-width: 0; height: 100%; overflow: hidden; }
+#tabs { display: flex; align-items: flex-end; gap: 2px; flex: 0 1 auto; min-width: 0; height: 100%; overflow: hidden; contain: layout style; }
 .chip { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px 0 10px; border-radius: 9px 9px 0 0;
   color: var(--mut); flex: 0 1 185px; width: 185px; min-width: 120px; max-width: 185px; }
 .chip:hover { background: var(--hov); color: var(--fg); }
@@ -65,8 +65,7 @@ body.page .chip.active, body.open .chip.active { background: var(--bar); }
 .fav.home { background: none; color: var(--mut); }
 .chip.active .fav.home { color: var(--fg); }
 .sleepdot { width: 7px; height: 7px; flex: none; border-radius: 50%; border: 1.3px solid var(--mut); }
-/* The chip is 28 px tall and sits on the bottom of the 34 px row, so its centre is 20 px down. */
-#newtab { flex: none; align-self: flex-end; margin-bottom: 1px; }
+#newtab { flex: none; align-self: center; }
 #win1 { margin-left: auto; align-self: stretch; display: flex; }
 
 /* ---- toolbar row ---- */
@@ -84,22 +83,22 @@ body.page .chip.active, body.open .chip.active { background: var(--bar); }
 body { --pl: 112px; --pr: 250px; }
 body.h { --pr: 104px; }
 #pillbox { position: absolute; top: 6px; height: 28px; left: calc(50% - min(210px, 22vw)); width: min(420px, 44vw);
-  border-radius: 99px; background: var(--hov);
+  border-radius: 99px; background: var(--hov); contain: layout style;
   transition: left .34s cubic-bezier(.22, 1, .36, 1), width .34s cubic-bezier(.22, 1, .36, 1), box-shadow .25s, background .2s; }
 body.page #pillbox, body.open #pillbox { left: var(--pl); width: calc(100% - var(--pl) - var(--pr)); }
 body.page #pillbox { background: var(--pill); box-shadow: inset 0 0 0 1px var(--line); }
 body.open #pillbox { background: var(--pill); box-shadow: inset 0 0 0 1px var(--line), 0 0 0 3px var(--glow); }
-#pill { position: absolute; inset: 0; padding: 0 12px; border-radius: 99px; color: var(--mut); display: flex; align-items: center; justify-content: center; gap: 8px; transition: opacity .2s ease, visibility .2s; }
+#pill { position: absolute; inset: 0; padding: 0 12px; border-radius: 99px; color: var(--mut); display: flex; align-items: center; justify-content: center; gap: 8px; transition: opacity .2s ease; }
 #pill:hover { color: var(--fg); }
 body.page #pill { justify-content: flex-start; }
-body.open #pill { opacity: 0; visibility: hidden; }
+body.open #pill { opacity: 0; pointer-events: none; }
 .si { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; flex: none; display: none; }
 body.page .si, body.open .si { display: block; }
 #urltext { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#urlin { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s ease, visibility .2s; position: absolute; inset: 0; width: 100%; padding: 0 130px 0 14px; border: 0; outline: 0; background: none;
+#urlin { opacity: 0; pointer-events: none; transition: opacity .2s ease; position: absolute; inset: 0; width: 100%; padding: 0 130px 0 14px; border: 0; outline: 0; background: none;
   font-size: 12.5px; color: var(--fg); border-radius: 99px; -webkit-user-select: text; user-select: text; }
 #urlin::placeholder { color: var(--dim); }
-body.open #urlin { opacity: 1; visibility: visible; pointer-events: auto; }
+body.open #urlin { opacity: 1; pointer-events: auto; }
 #hint { opacity: 0; transition: opacity .2s ease; position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--dim); pointer-events: none; white-space: nowrap; }
 body.open #hint { opacity: 1; }
 

@@ -15,7 +15,19 @@ const close = () => invoke('cmd_close_overlay', { label: 'settings' });
 $('openfull').addEventListener('click', () => invoke('cmd_open_full_settings'));
 $('x').addEventListener('click', close);
 const wpOpen = () => { const w = document.getElementById('wpick'); return !!w && !w.hidden; };
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && !wpOpen()) close(); if (e.key === 'Escape' && wpOpen()) closeWp(); });
+const closeMenus = () => {
+  let closed = false;
+  document.querySelectorAll('.dd .menu').forEach((m) => {
+    if (!m.hidden) { m.hidden = true; closed = true; }
+  });
+  return closed;
+};
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (closeMenus()) return;
+  if (wpOpen()) closeWp();
+  else close();
+});
 
 for (const [v, n] of ENGINES) { const o = document.createElement('option'); o.value = v; o.textContent = n; $('engine').appendChild(o); }
 
@@ -72,6 +84,8 @@ function paint() {
   $('pinned').classList.toggle('on', !!S.pinned);
   $('sleep').value = String(S.sleep_minutes);
   $('engine').value = ENGINES.some(([v]) => v === S.engine) ? S.engine : 'duckduckgo';
+  $('sleep').dispatchEvent(new Event('sync'));
+  $('engine').dispatchEvent(new Event('sync'));
   paintSpaces();
 }
 
@@ -132,6 +146,7 @@ function enhance(sel) {
   const box = document.createElement('div');
   box.className = 'dd';
   const btn = document.createElement('button');
+  btn.type = 'button';
   const label = document.createElement('span');
   btn.append(label);
   btn.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4"/></svg>');
@@ -141,15 +156,39 @@ function enhance(sel) {
   sel.parentNode.insertBefore(box, sel);
   box.append(btn, menu, sel);
   sel.style.display = 'none';
+  let last = sel.value;
+  const place = () => {
+    const r = btn.getBoundingClientRect();
+    const cw = document.documentElement.clientWidth;
+    const ch = document.documentElement.clientHeight;
+    menu.style.position = 'fixed';
+    menu.style.zIndex = '60';
+    menu.style.right = 'auto';
+    menu.style.minWidth = r.width + 'px';
+    menu.style.width = 'max-content';
+    const mw = menu.offsetWidth;
+    const mh = menu.offsetHeight;
+    menu.style.left = Math.max(8, Math.min(cw - mw - 8, r.right - mw)) + 'px';
+    const below = ch - r.bottom - 12;
+    const above = r.top - 12;
+    if (below < mh && above > below) {
+      menu.style.top = Math.max(8, r.top - mh - 6) + 'px';
+    } else {
+      menu.style.top = Math.min(ch - mh - 8, r.bottom + 6) + 'px';
+    }
+  };
   const draw = () => {
     const cur = sel.options[sel.selectedIndex];
     label.textContent = cur ? cur.textContent : '';
     menu.replaceChildren(...[...sel.options].map((o) => {
       const b = document.createElement('button');
+      b.type = 'button';
       b.className = 'opt' + (o.value === sel.value ? ' on' : '');
       b.textContent = o.textContent;
-      b.addEventListener('click', () => {
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
         sel.value = o.value;
+        last = sel.value;
         sel.dispatchEvent(new Event('change'));
         menu.hidden = true;
         draw();
@@ -157,12 +196,19 @@ function enhance(sel) {
       return b;
     }));
   };
-  btn.addEventListener('click', (e) => { e.stopPropagation(); draw(); menu.hidden = !menu.hidden; });
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const willOpen = menu.hidden;
+    closeMenus();
+    if (!willOpen) return;
+    draw();
+    menu.hidden = false;
+    place();
+  });
   addEventListener('click', () => { menu.hidden = true; });
-  // The value is set from code after the state arrives; keep the label in step with it.
-  // Redraw only when the value has changed; the menu list itself is only rebuilt when opened.
-  let last = sel.value;
-  setInterval(() => { if (menu.hidden && sel.value !== last) { last = sel.value; draw(); } }, 500);
+  addEventListener('resize', () => { menu.hidden = true; });
+  addEventListener('scroll', () => { menu.hidden = true; }, true);
+  sel.addEventListener('sync', () => { if (sel.value !== last) { last = sel.value; draw(); } });
   draw();
 }
 document.querySelectorAll('select').forEach(enhance);

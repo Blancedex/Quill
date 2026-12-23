@@ -8,7 +8,10 @@ body { padding: 24px; }
 
 /* The window is transparent; only this panel is drawn, so the corners are really round. */
 .menu { height: 100%; padding: 6px; display: flex; flex-direction: column;
-  background: var(--bg); border: 1px solid rgba(255,255,255,.08); border-radius: 14px; }
+  background: var(--bg); border: 1px solid rgba(255,255,255,.08); border-radius: 14px;
+  opacity: 0; transform: scale(.96) translateY(-4px); transform-origin: top right;
+  transition: opacity 150ms ease, transform 180ms cubic-bezier(.22, 1, .36, 1); }
+.menu.open { opacity: 1; transform: none; }
 .menu > button { display: flex; align-items: center; justify-content: space-between; gap: 12px;
   height: 34px; padding: 0 12px; border-radius: 8px; text-align: left; flex: none; }
 .menu > button:hover:not(:disabled) { background: var(--hover); }
