@@ -104,7 +104,45 @@
   };
   // The bar follows Quill's own theme, passed in by Rust through __qFind(theme). Quill is dark only for now.
   let theme = 'dark';
-  let host = null, root = null, input = null, bar = null, timer = 0, open = false;
+  let host = null, root = null, input = null, bar = null, cnt = null, timer = 0, open = false;
+  const HL = 'quill-find';
+  const MAX_MATCHES = 2000;
+
+  // Every match of q in the page's visible text, as Ranges. Matching is case-insensitive.
+  function matchRanges(q) {
+    const out = [];
+    if (!q || !document.body) return out;
+    const needle = q.toLowerCase();
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (n.parentElement && !/^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA)$/.test(n.parentElement.tagName)
+        ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
+    });
+    let node;
+    while ((node = walker.nextNode()) && out.length < MAX_MATCHES) {
+      const text = node.nodeValue.toLowerCase();
+      let i = 0;
+      while ((i = text.indexOf(needle, i)) !== -1 && out.length < MAX_MATCHES) {
+        const r = document.createRange();
+        r.setStart(node, i);
+        r.setEnd(node, i + needle.length);
+        out.push(r);
+        i += needle.length;
+      }
+    }
+    return out;
+  }
+  // Highlights all matches and returns how many there are.
+  function highlightAll(q) {
+    if (!window.CSS || !CSS.highlights) return 0;
+    const rs = matchRanges(q);
+    if (rs.length) CSS.highlights.set(HL, new Highlight(...rs));
+    else CSS.highlights.delete(HL);
+    return rs.length;
+  }
+  function clearHighlights() {
+    if (window.CSS && CSS.highlights) CSS.highlights.delete(HL);
+    if (cnt) cnt.textContent = '';
+  }
 
   const css = (t) => `
     :host { all: initial; }
@@ -127,6 +165,7 @@
       color: ${t.fg}; font: inherit; caret-color: ${t.fg};
     }
     input::placeholder { color: ${t.mut}; }
+    .cnt { font-size: 12px; color: ${t.mut}; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .bar.miss input { color: ${t.miss}; }
     .btns { display: flex; gap: 2px; }
     button {
@@ -153,6 +192,7 @@
       <div class="bar" role="search">
         ${svg('M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M20 20l-4-4', 'ic')}
         <input type="text" placeholder="Find in page" aria-label="Find in page" autocomplete="off" spellcheck="false">
+        <span class="cnt" aria-live="polite"></span>
         <div class="btns">
           <button type="button" data-a="prev" aria-label="Previous match" title="Previous (Shift+Enter)">${svg('M6 15l6-6 6 6')}</button>
           <button type="button" data-a="next" aria-label="Next match" title="Next (Enter)">${svg('M6 9l6 6 6-6')}</button>
@@ -161,6 +201,14 @@
       </div>`;
     bar = root.querySelector('.bar');
     input = root.querySelector('input');
+    cnt = root.querySelector('.cnt');
+    // Every match on the page gets this highlight (CSS Custom Highlight API, where WebView2 has it).
+    if (!document.getElementById('quill-find-hl')) {
+      const st = document.createElement('style');
+      st.id = 'quill-find-hl';
+      st.textContent = '::highlight(quill-find) { background-color: rgba(255, 214, 102, .4); color: inherit; }';
+      (document.head || document.documentElement).appendChild(st);
+    }
     input.addEventListener('input', () => search(false));
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') { e.preventDefault(); search(e.shiftKey); }
@@ -179,9 +227,11 @@
   // window.find returns false when nothing matches; the input turns to the miss colour so the user sees it.
   function search(backwards) {
     const q = input.value;
-    if (!q) { getSelection().removeAllRanges(); bar.classList.remove('miss'); return; }
+    if (!q) { getSelection().removeAllRanges(); bar.classList.remove('miss'); clearHighlights(); return; }
     const found = window.find(q, false, backwards, true, false, false, false);
     bar.classList.toggle('miss', !found);
+    const n = highlightAll(q);
+    cnt.textContent = n ? n + (n === 1 ? ' match' : ' matches') : '';
   }
 
   function show() {
@@ -199,6 +249,7 @@
     bar.classList.remove('open');
     getSelection().removeAllRanges();
     bar.classList.remove('miss');
+    clearHighlights();
     input.blur();
     // Nothing to hide after the fade; the bar stays invisible and does not take clicks.
   }
