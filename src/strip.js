@@ -194,6 +194,7 @@ function openBar() {
   if (open || !S || !t) return;
   open = true;
   document.body.classList.add('open');
+  invoke('cmd_bar_open', { on: true });
   const v = $('urlin');
   v.value = t.url === HOME ? '' : t.url;
   dirty = false;
@@ -210,6 +211,7 @@ function closeBar() {
   clearTimeout(closeT);
   seq++;
   document.body.classList.remove('open');
+  invoke('cmd_bar_open', { on: false });
   items = [];
   lastSug = '';
   invoke('cmd_suggest_hide');
