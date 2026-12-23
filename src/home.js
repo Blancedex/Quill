@@ -710,6 +710,8 @@
       D.ty = p.y;
     }
     if (S.pan) {
+      // The grab hand shows only once the pointer has moved a few pixels, not on a plain click.
+      if (!document.body.classList.contains('pan') && Math.hypot(e.clientX - S.sx, e.clientY - S.sy) > 4) document.body.classList.add('pan');
       const dx = e.clientX - S.lx;
       const dy = e.clientY - S.ly;
       S.lx = e.clientX;
@@ -770,7 +772,8 @@
     S.vy = 0;
     S.lx = e.clientX;
     S.ly = e.clientY;
-    document.body.classList.add('pan');
+    S.sx = e.clientX;
+    S.sy = e.clientY;
   });
 
   // One animation loop that only runs while something moves (wallpaper glide, widget drag, grid trail).
