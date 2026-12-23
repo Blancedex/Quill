@@ -232,8 +232,9 @@ $('urlin').addEventListener('keydown', (e) => {
   else if (e.key === 'Enter') { e.preventDefault(); choose(r[sel] || r[0]); }
   else if (e.key === 'Escape') { e.preventDefault(); closeBar(); }
 });
-// Clicking a suggestion moves focus to the popup first, so closing waits a moment.
-$('urlin').addEventListener('blur', () => { clearTimeout(closeT); closeT = setTimeout(() => { if (!document.hasFocus()) closeBar(); }, 250); });
+// Losing focus closes the bar after a short pause (the suggestions popup never takes focus, so this only
+// guards against a blur that comes right before a click). 60 ms, was 250 ms: the bar closed late when clicking out.
+$('urlin').addEventListener('blur', () => { clearTimeout(closeT); closeT = setTimeout(() => { if (!document.hasFocus()) closeBar(); }, 60); });
 $('urlin').addEventListener('focus', () => clearTimeout(closeT));
 $('pill').addEventListener('click', openBar);
 T.event.listen('urlbar', () => openBar());
