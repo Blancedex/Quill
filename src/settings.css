@@ -52,3 +52,8 @@ kbd{color:var(--dim);font:12px inherit}
 .dd .opt{display:block;width:100%;text-align:left;background:none;border:0;padding:7px 12px;border-radius:8px;cursor:pointer;white-space:nowrap}
 .dd .opt:hover{background:#34312e}
 .dd .opt.on{color:var(--fg);background:#2f2d2b}
+
+/* Full Settings page: the same sections, in a Quill tab instead of the overlay. */
+.full body{padding:0}
+.full .box{border:0;border-radius:0}
+.full #x,.full #openfull{display:none}
