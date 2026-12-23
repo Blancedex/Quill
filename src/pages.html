@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quill</title>
+  <style>
+    :root { --base: #11100f; --fg: #f1eeea; --mut: rgba(241, 238, 234, .56); --dim: rgba(241, 238, 234, .30);
+      --line: rgba(255, 255, 255, .08); --panel: #1b1a19; --hov: rgba(255, 255, 255, .08);
+      --g1: #4b453e; --g2: #38332e; --g3: #2a2623; color-scheme: dark; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; background: #0d0c0b; color: var(--fg);
+      font: 14px/1.4 "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, sans-serif;
+      -webkit-user-select: none; user-select: none; cursor: default; }
+    button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+    button:disabled { cursor: default; opacity: .45; }
+    .wp { position: fixed; inset: 0; background:
+      radial-gradient(45% 40% at 68% 28%, var(--g1), transparent 72%),
+      radial-gradient(50% 45% at 24% 76%, var(--g2), transparent 72%),
+      radial-gradient(35% 35% at 54% 52%, var(--g3), transparent 75%), var(--base); }
+    .page { position: relative; height: 100%; width: min(917px, calc(100% - 64px)); margin: 0 auto; }
+    /* Top pill: the highlight springs between tabs, like the workspace pill. */
+    .nav { position: absolute; left: 50%; top: 26px; transform: translateX(-50%); height: 48px; display: flex; align-items: center;
+      padding: 0 6px; border-radius: 99px; background: rgba(20, 19, 18, .78); border: 1px solid var(--line); box-shadow: 0 12px 30px rgba(0, 0, 0, .35); }
+    .nav .ind { position: absolute; top: 6px; height: 36px; border-radius: 99px; background: var(--fg);
+      transition: left .5s cubic-bezier(.34, 1.5, .5, 1), width .5s cubic-bezier(.34, 1.5, .5, 1); }
+    .nav button { position: relative; z-index: 1; height: 36px; padding: 0 20px; border-radius: 99px; color: var(--mut); font-size: 15px; }
+    .nav button.on { color: #0d0c0b; }
+    .nav .sep { width: 1px; height: 22px; background: rgba(255, 255, 255, .12); margin: 0 6px; }
+    .nav .gear { position: relative; z-index: 1; width: 36px; height: 36px; border-radius: 99px; display: grid; place-items: center; color: rgba(241, 238, 234, .45); }
+    .nav .gear svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+    .head { position: absolute; left: 0; right: 0; top: 116px; display: flex; align-items: center; justify-content: space-between; }
+    h1 { font-size: 44px; font-weight: 300; letter-spacing: -.02em; }
+    .pbtn { height: 46px; padding: 0 22px; border-radius: 99px; background: var(--hov); font-size: 15px; }
+    .search { position: absolute; left: 0; right: 0; top: 195px; height: 54px; border-radius: 27px; display: flex; align-items: center; padding: 0 26px;
+      background: rgba(255, 255, 255, .035); border: 1px solid rgba(255, 255, 255, .06); }
+    .search input { flex: 1; background: none; border: 0; outline: 0; color: var(--fg); font: inherit; font-size: 15px; -webkit-user-select: text; user-select: text; }
+    .search input::placeholder { color: rgba(241, 238, 234, .4); }
+    .scroll { position: absolute; left: 0; right: 0; top: 270px; bottom: 24px; overflow: auto; }
+    .card { border-radius: 24px; background: rgba(27, 26, 25, .92); border: 1px solid rgba(255, 255, 255, .06); overflow: hidden; margin-bottom: 14px; }
+    .grp { font-size: 13px; color: var(--dim); padding: 18px 26px 6px; }
+    .row { display: flex; align-items: center; gap: 16px; padding: 12px 26px; min-height: 66px; }
+    .row:hover { background: rgba(255, 255, 255, .03); }
+    .av { width: 40px; height: 40px; border-radius: 12px; background: rgba(255, 255, 255, .09); display: grid; place-items: center; font-size: 15px; font-weight: 500; flex: none; }
+    .tx { flex: 1; min-width: 0; }
+    .tx b { display: block; font-weight: 500; font-size: 15.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tx span { display: block; color: rgba(241, 238, 234, .5); font-size: 13.5px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .time { color: rgba(241, 238, 234, .5); font-size: 14px; flex: none; }
+    .x { width: 46px; height: 46px; border-radius: 50%; background: var(--hov); display: grid; place-items: center; flex: none; font-size: 16px; }
+    .empty { padding: 60px 26px; text-align: center; color: var(--mut); }
+  </style>
+</head>
+<body>
+  <div class="wp"></div>
+  <div class="page">
+    <nav class="nav" id="nav">
+      <span class="ind" id="ind"></span>
+      <button data-p="downloads">Downloads</button>
+      <button data-p="history">History</button>
+      <button data-p="bookmarks">Bookmarks</button>
+      <button data-p="extensions">Extensions</button>
+      <span class="sep"></span>
+      <button class="gear" id="gear" disabled title="Settings are not built yet" aria-label="Settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
+      </button>
+    </nav>
+    <div class="head"><h1 id="title"></h1><button class="pbtn" id="act"></button></div>
+    <div class="search"><input id="q" type="text" autocomplete="off" spellcheck="false"></div>
+    <div class="scroll" id="list"></div>
+  </div>
+  <script>
+    const T = window.__TAURI__;
+    const invoke = (cmd, args) => T.core.invoke(cmd, args || {});
+    const $ = (id) => document.getElementById(id);
+    const PAGES = {
+      downloads: { title: 'Downloads', act: 'Open folder', ph: 'Search downloads' },
+      history: { title: 'History', act: 'Clear history', ph: 'Search history' },
+      bookmarks: { title: 'Bookmarks', act: 'Add bookmark', ph: 'Search bookmarks' },
+      extensions: { title: 'Extensions', act: 'Load unpacked', ph: 'Search extensions' },
+    };
+    const cur = new URLSearchParams(location.search).get('p');
+    const page = PAGES[cur] ? cur : 'history';
+    let items = [];
+
+    // Build an element with text only (titles and URLs come from pages, so they are never HTML).
+    function el(tag, cls, text) {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text != null) e.textContent = text;
+      return e;
+    }
+    function row(letter, title, sub, right, onRemove) {
+      const r = el('div', 'row');
+      r.append(el('div', 'av', letter), el('div', 'tx'));
+      r.children[1].append(el('b', '', title), el('span', '', sub));
+      if (right) r.append(el('div', 'time', right));
+      if (onRemove) {
+        const x = el('button', 'x', '\u2715');
+        x.setAttribute('aria-label', 'Remove');
+        x.addEventListener('click', onRemove);
+        r.append(x);
+      }
+      return r;
+    }
+    const host = (u) => { try { return new URL(u).host.replace(/^www\./, ''); } catch (_) { return u; } };
+    const letter = (s) => (s || '?').trim().charAt(0).toUpperCase() || '?';
+
+    function draw() {
+      const list = $('list');
+      list.replaceChildren();
+      const q = $('q').value.trim().toLowerCase();
+      const match = (s) => !q || (s || '').toLowerCase().includes(q);
+      if (page === 'history') {
+        const shown = items.filter((i) => match(i.title) || match(i.url));
+        if (!shown.length) { list.append(el('div', 'empty', items.length ? 'No matches' : 'No history yet')); return; }
+        const card = el('div', 'card');
+        shown.forEach((i) => card.append(row(letter(i.title || i.url), i.title || host(i.url), host(i.url))));
+        list.append(card);
+      } else if (page === 'bookmarks') {
+        const shown = items.filter((i) => match(i.title) || match(i.url));
+        if (!shown.length) { list.append(el('div', 'empty', items.length ? 'No matches' : 'No bookmarks yet')); return; }
+        const card = el('div', 'card');
+        shown.forEach((i) => card.append(row(letter(i.title || i.url), i.title || host(i.url), host(i.url), null,
+          () => { invoke('cmd_remove_bookmark', { url: i.url }).then(load); })));
+        list.append(card);
+      } else if (page === 'downloads') {
+        list.append(el('div', 'empty', 'No downloads yet'));
+      } else {
+        list.append(el('div', 'empty', 'Extensions are not available yet'));
+      }
+    }
+
+    async function load() {
+      try {
+        if (page === 'history') items = await invoke('home_history');
+        else if (page === 'bookmarks') items = ((await invoke('get_state')).bookmarks || []);
+        else items = [];
+      } catch (_) { items = []; }
+      draw();
+    }
+
+    function place(btn) {
+      const ind = $('ind');
+      ind.style.left = btn.offsetLeft + 'px';
+      ind.style.width = btn.offsetWidth + 'px';
+    }
+    function setup() {
+      const p = PAGES[page];
+      $('title').textContent = p.title;
+      $('act').textContent = p.act;
+      $('q').placeholder = p.ph;
+      const act = $('act');
+      if (page === 'history') {
+        act.addEventListener('click', () => { invoke('cmd_clear_history').then(load); });
+      } else {
+        act.disabled = true;
+      }
+      document.querySelectorAll('#nav button[data-p]').forEach((b) => {
+        const on = b.dataset.p === page;
+        b.classList.toggle('on', on);
+        if (on) requestAnimationFrame(() => place(b));
+        b.addEventListener('click', () => {
+          if (b.dataset.p !== page) invoke('cmd_go_page', { name: b.dataset.p });
+        });
+      });
+      $('q').addEventListener('input', draw);
+    }
+    setup();
+    load();
+    T.event.listen('state', () => { if (page === 'bookmarks') load(); });
+  </script>
+</body>
+</html>
