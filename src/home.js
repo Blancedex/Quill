@@ -1064,6 +1064,7 @@
   }
   $('#wsadd').addEventListener('click', newSpace);
   $('#wsfocus').addEventListener('click', () => invoke('cmd_focus', { on: true }));
+  $('#fexit').addEventListener('click', () => invoke('cmd_focus', { on: false }));
   addEventListener('click', closeCtx);
 
   // ---------- keys, focus mode, window events ----------
