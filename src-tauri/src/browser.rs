@@ -554,8 +554,10 @@ pub fn close_tab(app: &AppHandle, id: u64) {
     forget(&tab_label(id));
     sync(app);
     if empty {
-        // Never leave a blank window behind: fall back to the Home page.
-        open_tab(app, HOME_URL.to_string());
+        // The last tab closed: close the window, and so Quill, as a browser does.
+        if let Some(w) = app.get_window("main") {
+            let _ = w.close();
+        }
     }
 }
 
