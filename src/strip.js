@@ -277,8 +277,10 @@ function onState(s) {
   const was = activeTab();
   S = s;
   const now = activeTab();
-  // The address was used (or the tab changed): the bar is done.
-  if (open && (!was || !now || was.id !== now.id || was.url !== now.url)) { snapPill(); closeBar(); }
+  // A different tab (or none): snap the pill to its new width, no slide across the window.
+  if (open && (!was || !now || was.id !== now.id)) { snapPill(); closeBar(); }
+  // The address was used on the same tab: close with the normal contraction, do not snap.
+  else if (open && (!was || !now || was.url !== now.url)) { closeBar(); }
   render();
 }
 invoke('get_state').then(onState);
