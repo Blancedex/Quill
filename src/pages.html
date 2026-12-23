@@ -19,17 +19,24 @@
       radial-gradient(50% 45% at 24% 76%, var(--g2), transparent 72%),
       radial-gradient(35% 35% at 54% 52%, var(--g3), transparent 75%), var(--base); }
     .page { position: relative; height: 100%; width: min(917px, calc(100% - 64px)); margin: 0 auto; }
-    /* Top pill: the highlight springs between tabs, like the workspace pill. */
+    /* Top pill. The page buttons use the same sliding pill as the workspace switcher on Home
+       (.seg in home.css): equal-width segments, the pill moves with translateX(--k) over the same curve. */
     .nav { position: absolute; left: 50%; top: 26px; transform: translateX(-50%); height: 48px; display: flex; align-items: center;
       padding: 0 6px; border-radius: 99px; background: rgba(20, 19, 18, .78); border: 1px solid var(--line); box-shadow: 0 12px 30px rgba(0, 0, 0, .35); }
-    .nav .ind { position: absolute; top: 6px; height: 36px; border-radius: 99px; background: var(--fg);
-      transition: left .5s cubic-bezier(.34, 1.5, .5, 1), width .5s cubic-bezier(.34, 1.5, .5, 1); }
-    .nav button { position: relative; z-index: 1; height: 36px; padding: 0 20px; border-radius: 99px; color: var(--mut); font-size: 15px; }
-    .nav button.on { color: #0d0c0b; }
+    .pages { position: relative; display: grid; grid-template-columns: repeat(4, 128px); height: 36px; }
+    .pages .ind { position: absolute; top: 0; bottom: 0; left: 0; width: 25%; border-radius: 99px; background: var(--fg);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, .3); transform: translateX(calc(var(--k, 0) * 100%));
+      transition: transform .5s cubic-bezier(.34, 1.5, .5, 1); }
+    .pages.still .ind { transition: none; }
+    .pages button { position: relative; z-index: 1; height: 36px; border-radius: 99px; color: var(--mut); font-size: 15px;
+      transition: color .25s; white-space: nowrap; }
+    .pages button.on { color: #0d0c0b; }
     .nav .sep { width: 1px; height: 22px; background: rgba(255, 255, 255, .12); margin: 0 6px; }
-    .nav .gear { position: relative; z-index: 1; width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: linear-gradient(#2a2a2c, #161618); border: 1px solid rgba(255, 255, 255, .08); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
-    .nav .gear svg { width: 20px; height: 20px; fill: #f2f2f4; }
-    .nav .gear:hover { filter: brightness(1.2); }
+    /* Settings: a plain glyph, no tile, at the right end of the pill. */
+    .nav .gear { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--mut);
+      transition: color .2s, background .2s; }
+    .nav .gear svg { display: block; width: 18px; height: 18px; fill: currentColor; }
+    .nav .gear:hover { color: var(--fg); background: var(--hov); }
     .head { position: absolute; left: 0; right: 0; top: 116px; display: flex; align-items: center; justify-content: space-between; }
     h1 { font-size: 44px; font-weight: 300; letter-spacing: -.02em; }
     .pbtn { height: 46px; padding: 0 22px; border-radius: 99px; background: var(--hov); font-size: 15px; }
@@ -39,7 +46,6 @@
     .search input::placeholder { color: rgba(241, 238, 234, .4); }
     .scroll { position: absolute; left: 0; right: 0; top: 270px; bottom: 24px; overflow: auto; }
     .card { border-radius: 24px; background: rgba(27, 26, 25, .92); border: 1px solid rgba(255, 255, 255, .06); overflow: hidden; margin-bottom: 14px; }
-    .grp { font-size: 13px; color: var(--dim); padding: 18px 26px 6px; }
     .row { display: flex; align-items: center; gap: 16px; padding: 12px 26px; min-height: 66px; }
     .row:hover { background: rgba(255, 255, 255, .03); }
     .av { width: 40px; height: 40px; border-radius: 12px; background: rgba(255, 255, 255, .09); display: grid; place-items: center; font-size: 15px; font-weight: 500; flex: none; }
@@ -55,11 +61,13 @@
   <div class="wp"></div>
   <div class="page">
     <nav class="nav" id="nav">
-      <span class="ind" id="ind"></span>
-      <button data-p="downloads">Downloads</button>
-      <button data-p="history">History</button>
-      <button data-p="bookmarks">Bookmarks</button>
-      <button data-p="extensions">Extensions</button>
+      <div class="pages" id="pages">
+        <i class="ind"></i>
+        <button data-p="downloads">Downloads</button>
+        <button data-p="history">History</button>
+        <button data-p="bookmarks">Bookmarks</button>
+        <button data-p="extensions">Extensions</button>
+      </div>
       <span class="sep"></span>
       <button class="gear" id="gear" title="Settings" aria-label="Settings">
         <svg viewBox="0 0 24 24"><path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.07-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.07,0.94l-2.03,1.58c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.47-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/></svg>
@@ -79,8 +87,10 @@
       bookmarks: { title: 'Bookmarks', act: 'Add bookmark', ph: 'Search bookmarks' },
       extensions: { title: 'Extensions', act: 'Load unpacked', ph: 'Search extensions' },
     };
-    const cur = new URLSearchParams(location.search).get('p');
-    const page = PAGES[cur] ? cur : 'history';
+    const NAMES = Object.keys(PAGES);
+    const start = new URLSearchParams(location.search).get('p');
+    // The page is chosen inside this document now: the nav never reloads the webview.
+    let page = PAGES[start] ? start : 'history';
     let items = [];
 
     // Build an element with text only (titles and URLs come from pages, so they are never HTML).
@@ -132,44 +142,53 @@
     }
 
     async function load() {
+      const my = page;
+      let res = [];
       try {
-        if (page === 'history') items = await invoke('home_history');
-        else if (page === 'bookmarks') items = ((await invoke('get_state')).bookmarks || []);
-        else items = [];
-      } catch (_) { items = []; }
+        if (my === 'history') res = await invoke('home_history');
+        else if (my === 'bookmarks') res = ((await invoke('get_state')).bookmarks || []);
+      } catch (_) { res = []; }
+      if (my !== page) return; // the user already moved on to another page
+      items = res;
       draw();
     }
 
-    function place(btn) {
-      const ind = $('ind');
-      ind.style.left = btn.offsetLeft + 'px';
-      ind.style.width = btn.offsetWidth + 'px';
+    // Same motion as the workspace pill on Home: the indicator slides to the page's column.
+    function slide(name, still) {
+      const pages = $('pages');
+      if (still) pages.classList.add('still');
+      pages.style.setProperty('--k', String(NAMES.indexOf(name)));
+      if (still) requestAnimationFrame(() => requestAnimationFrame(() => pages.classList.remove('still')));
+      document.querySelectorAll('#pages button[data-p]').forEach((b) => b.classList.toggle('on', b.dataset.p === name));
     }
-    function setup() {
+    function paintPage(still) {
       const p = PAGES[page];
       $('title').textContent = p.title;
       $('act').textContent = p.act;
+      $('act').disabled = page !== 'history';
       $('q').placeholder = p.ph;
-      const act = $('act');
-      if (page === 'history') {
-        act.addEventListener('click', () => { invoke('cmd_clear_history').then(load); });
-      } else {
-        act.disabled = true;
-      }
-      document.querySelectorAll('#nav button[data-p]').forEach((b) => {
-        const on = b.dataset.p === page;
-        b.classList.toggle('on', on);
-        if (on) requestAnimationFrame(() => place(b));
-        b.addEventListener('click', () => {
-          if (b.dataset.p !== page) invoke('cmd_go_page', { name: b.dataset.p });
-        });
-      });
-      $('q').addEventListener('input', draw);
+      slide(page, still);
     }
+    function go(name) {
+      if (name === page || !PAGES[name]) return;
+      page = name;
+      items = [];
+      $('q').value = '';
+      paintPage(false);
+      load();
+    }
+
+    // Bound once, here: switching pages never rebuilds these.
+    document.querySelectorAll('#pages button[data-p]').forEach((b) => b.addEventListener('click', () => go(b.dataset.p)));
+    $('act').addEventListener('click', () => {
+      if (page === 'history') invoke('cmd_clear_history').then(load);
+    });
+    $('q').addEventListener('input', draw);
     $('gear').addEventListener('click', () => invoke('cmd_open_full_settings'));
-    setup();
-    load();
     T.event.listen('state', () => { if (page === 'bookmarks') load(); });
+
+    paintPage(true);
+    load();
   </script>
 </body>
 </html>
