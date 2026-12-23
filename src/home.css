@@ -207,6 +207,8 @@ body.edit #ep { display: flex; }
 .pop h4 { margin: 0 0 8px; font-weight: 600; font-size: 13px; }
 .pop .r { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 6px 0; }
 .pop .r span { color: var(--mut); }
+.dz { border: 1px dashed var(--line); border-radius: 14px; padding: 26px 14px; text-align: center; color: var(--mut); font-size: 13px; cursor: pointer; margin-bottom: 8px; }
+.dz:hover, .dz.over { border-color: var(--mut); color: var(--fg); background: var(--hov); }
 .pop input[type="range"] { width: 120px; accent-color: var(--acc); }
 .pop .b { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 7px 8px; border-radius: 9px; cursor: pointer; }
 .pop .b:hover { background: var(--hov); }
