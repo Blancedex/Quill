@@ -401,7 +401,7 @@ fn create_tab_webview(app: &AppHandle, tab: &Tab, space_id: &str) -> tauri::Resu
     // Quill's own pages (quill://history and so on) are local webviews, like Home.
     if let Some(page) = tab.url.strip_prefix("quill://") {
         // The full Settings page is the Settings overlay's own page, wider, in a tab.
-        let src = if page == "settings" { "settings.html?full=1".to_string() } else { format!("pages.html?p={page}") };
+        let src = if page == "settings" { "settings-full.html".to_string() } else { format!("pages.html?p={page}") };
         let builder = WebviewBuilder::new(tab_label(tab.id), WebviewUrl::App(src.into()))
             .background_color(PAGE_BG);
         return window.add_child(
