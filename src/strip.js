@@ -338,7 +338,7 @@ $('strip').addEventListener('mousedown', (e) => {
     invoke('cmd_win_max');
     return;
   }
-  drag = { sx: e.screenX, sy: e.screenY };
+  drag = { sx: e.screenX, sy: e.screenY, t0: performance.now(), lastSent: 0, dx: 0, dy: 0 };
   invoke('cmd_win_drag_start');
   invoke('cmd_win_drag');
 });
@@ -347,12 +347,23 @@ addEventListener('mousemove', (e) => {
   if (!(e.buttons & 1)) { drag = null; return; }
   const dx = e.screenX - drag.sx;
   const dy = e.screenY - drag.sy;
+  const now = performance.now();
+  // Give native start_dragging() 40 ms to engage; only fall back if pointer moved > 3 px and throttle to ~40 Hz.
+  if (now - drag.t0 < 40 || (dx === drag.dx && dy === drag.dy) || Math.hypot(dx, dy) < 3) return;
+  if (now - drag.lastSent < 24) return;
+  drag.lastSent = now;
+  drag.dx = dx;
+  drag.dy = dy;
   const sx = e.screenX;
   const sy = e.screenY;
   if (dragRaf) cancelAnimationFrame(dragRaf);
-  dragRaf = requestAnimationFrame(() => {
+  dragRaf = requestAnimationFrame(async () => {
     dragRaf = 0;
-    if (drag) invoke('cmd_win_drag_step', { dx, dy, sx, sy });
+    if (!drag) return;
+    try {
+      const active = await invoke('cmd_win_drag_step', { dx, dy, sx, sy });
+      if (active === false) drag = null;
+    } catch (_) {}
   });
 });
 addEventListener('mouseup', () => { drag = null; });
@@ -369,10 +380,15 @@ document.querySelectorAll('.rz').forEach((g) => {
 
 // The maximize button shows a different icon while the window is maximized.
 let maxT = 0;
+let stripResizeT = 0;
 async function syncMax() {
   try { document.body.classList.toggle('max', await invoke('cmd_win_is_max')); } catch (_) {}
 }
 addEventListener('resize', () => {
+  if (innerWidth < 100) return;
+  document.body.classList.add('resizing');
+  clearTimeout(stripResizeT);
+  stripResizeT = setTimeout(() => document.body.classList.remove('resizing'), 140);
   clearTimeout(maxT);
   maxT = setTimeout(syncMax, 120);
   if (open) pushSuggest();
@@ -390,6 +406,7 @@ invoke('get_state').then(onState);
 T.event.listen('state', (e) => onState(e.payload));
 invoke('cmd_wp_get').then(applyWp);
 T.event.listen('wp', (e) => applyWp(e.payload));
+T.event.listen('win-max', (e) => document.body.classList.toggle('max', !!e.payload));
 syncMax();
 
 // Focus mode: the strip only shows while the mouse is at the top edge; leaving it hides it again.

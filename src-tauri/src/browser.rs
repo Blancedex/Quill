@@ -223,10 +223,16 @@ struct LayoutSignal {
 }
 
 static LAYOUT_SIG: OnceLock<LayoutSignal> = OnceLock::new();
+static LAST_MAX: AtomicBool = AtomicBool::new(false);
+
+fn layout_dim() -> &'static Mutex<(f64, f64)> {
+    static D: OnceLock<Mutex<(f64, f64)>> = OnceLock::new();
+    D.get_or_init(|| Mutex::new((0.0, 0.0)))
+}
 
 fn layout_worker(app: &AppHandle) {
-    const GAP: Duration = Duration::from_millis(45);
-    const EDGE_SETTLE: Duration = Duration::from_millis(140);
+    const GAP: Duration = Duration::from_millis(20);
+    const EDGE_SETTLE: Duration = Duration::from_millis(100);
     let sig = LAYOUT_SIG.get().expect("layout signal initialized");
     loop {
         let wait = {
@@ -267,8 +273,8 @@ fn layout_worker(app: &AppHandle) {
 }
 
 /// Window resize events fire for every pixel inside WM_SIZE. Coalesce them on one
-/// background worker thread (~45 ms cadence) without spawning threads or blocking WM_SIZE,
-/// and defer the 3 border-edge webviews until resize pauses so GPU swap chains aren't thrashed.
+/// background worker thread (~20 ms cadence) without spawning threads or blocking WM_SIZE,
+/// and defer the 3 border-edge webviews during continuous drag-resize.
 pub fn request_layout(app: &AppHandle) {
     let sig = LAYOUT_SIG.get_or_init(|| {
         let a = app.clone();
@@ -297,6 +303,21 @@ pub fn layout(app: &AppHandle) {
 
 fn layout_pass(app: &AppHandle, include_edges: bool) {
     let Some((win, w, h)) = win_size(app) else { return };
+    // Never shrink webviews when Windows minimizes the window to 0x0.
+    if win.is_minimized().unwrap_or(false) || w < 100.0 || h < 100.0 {
+        return;
+    }
+    let is_max = win.is_maximized().unwrap_or(false);
+    let max_changed = LAST_MAX.swap(is_max, Ordering::Relaxed) != is_max;
+    if max_changed {
+        let _ = app.emit("win-max", is_max);
+    }
+    let big_jump = {
+        let mut d = layout_dim().lock().unwrap();
+        let jump = (w - d.0).abs() > 140.0 || (h - d.1).abs() > 140.0;
+        *d = (w, h);
+        jump
+    };
     let c = ctx(app);
     let side = if c.focus || c.horiz {
         0.0
@@ -312,8 +333,9 @@ fn layout_pass(app: &AppHandle, include_edges: bool) {
     } else {
         STRIP_H
     };
-    // Below the top strip, and short of the bottom/right resize edges.
-    let body_h = (h - top - RESIZE_W).max(1.0);
+    // Below the top strip, and short of the bottom/right resize edges when windowed.
+    let pad = if is_max { 0.0 } else { RESIZE_W };
+    let body_h = (h - top - pad).max(1.0);
     if let Some(st) = app.get_webview("strip") {
         if top > 0.0 {
             put(&st, 0.0, 0.0, w, top);
@@ -331,15 +353,24 @@ fn layout_pass(app: &AppHandle, include_edges: bool) {
     if let Some(pk) = app.get_webview("peek") {
         put(&pk, 0.0, top, SIDEBAR_W, body_h);
     }
-    if include_edges {
+    if is_max {
+        for label in ["edge-l", "edge-r", "edge-b"] {
+            if let Some(e) = app.get_webview(label) {
+                set_vis(&e, false);
+            }
+        }
+    } else if include_edges || max_changed || big_jump {
         if let Some(e) = app.get_webview("edge-l") {
             put(&e, 0.0, top, RESIZE_W, body_h);
+            set_vis(&e, true);
         }
         if let Some(e) = app.get_webview("edge-r") {
             put(&e, w - RESIZE_W, top, RESIZE_W, body_h);
+            set_vis(&e, true);
         }
         if let Some(e) = app.get_webview("edge-b") {
             put(&e, 0.0, h - RESIZE_W, w, RESIZE_W);
+            set_vis(&e, true);
         }
     }
     // While the new page is still hidden (not painted yet) the old one stays on screen.
@@ -355,7 +386,7 @@ fn layout_pass(app: &AppHandle, include_edges: bool) {
                 if hold {
                     continue;
                 }
-                put(&wv, side, top, w - side - RESIZE_W, body_h);
+                put(&wv, side, top, w - side - pad, body_h);
                 set_vis(&wv, true);
             } else if !hold {
                 set_vis(&wv, false);
@@ -1281,35 +1312,54 @@ pub async fn cmd_peek(app: AppHandle, on: bool) {
 
 // ---------- window chrome (there is no native title bar; see strip.html) ----------
 
-static DRAG_ORIGIN: OnceLock<Mutex<Option<(i32, i32)>>> = OnceLock::new();
+#[derive(Clone, Copy)]
+struct DragState {
+    ox: i32,
+    oy: i32,
+    sf: f64,
+    last: (i32, i32),
+}
+
+static DRAG_ORIGIN: OnceLock<Mutex<Option<DragState>>> = OnceLock::new();
 
 #[tauri::command]
 pub async fn cmd_win_drag(app: AppHandle) {
-    if let Some(w) = app.get_window("main") {
-        let _ = w.start_dragging();
-    }
+    let a = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(w) = a.get_window("main") {
+            let _ = w.start_dragging();
+        }
+    });
 }
 
 #[tauri::command]
 pub fn cmd_win_drag_start(app: AppHandle) {
     let origin = DRAG_ORIGIN.get_or_init(|| Mutex::new(None));
-    let pos = app
-        .get_window("main")
-        .and_then(|w| w.outer_position().ok())
-        .map(|p| (p.x, p.y));
-    *origin.lock().unwrap() = pos;
+    let state = app.get_window("main").and_then(|w| {
+        let p = w.outer_position().ok()?;
+        let sf = w.scale_factor().unwrap_or(1.0);
+        Some(DragState {
+            ox: p.x,
+            oy: p.y,
+            sf,
+            last: (p.x, p.y),
+        })
+    });
+    *origin.lock().unwrap() = state;
 }
 
 #[tauri::command]
-pub fn cmd_win_drag_step(app: AppHandle, dx: f64, dy: f64, sx: f64, sy: f64) {
-    let Some(w) = app.get_window("main") else { return };
-    let sf = w.scale_factor().unwrap_or(1.0);
+pub fn cmd_win_drag_step(app: AppHandle, dx: f64, dy: f64, sx: f64, sy: f64) -> bool {
+    let Some(w) = app.get_window("main") else { return false };
     let origin = DRAG_ORIGIN.get_or_init(|| Mutex::new(None));
+    let mut guard = origin.lock().unwrap();
+    let Some(mut st) = *guard else { return false };
     if w.is_maximized().unwrap_or(false) {
         if dx.hypot(dy) < 4.0 {
-            return;
+            return true;
         }
         let _ = w.unmaximize();
+        let sf = w.scale_factor().unwrap_or(st.sf);
         let width = w
             .outer_size()
             .map(|s| s.width as f64)
@@ -1317,19 +1367,28 @@ pub fn cmd_win_drag_step(app: AppHandle, dx: f64, dy: f64, sx: f64, sy: f64) {
         let nx = ((sx * sf) - width / 2.0).round() as i32;
         let ny = ((sy * sf) - 18.0 * sf).max(0.0).round() as i32;
         let _ = w.set_position(PhysicalPosition::new(nx, ny));
-        *origin.lock().unwrap() = Some((
-            nx - (dx * sf).round() as i32,
-            ny - (dy * sf).round() as i32,
-        ));
-        return;
+        st.ox = nx - (dx * sf).round() as i32;
+        st.oy = ny - (dy * sf).round() as i32;
+        st.sf = sf;
+        st.last = (nx, ny);
+        *guard = Some(st);
+        return true;
     }
-    let start = *origin.lock().unwrap();
-    if let Some((ox, oy)) = start {
-        let _ = w.set_position(PhysicalPosition::new(
-            ox + (dx * sf).round() as i32,
-            oy + (dy * sf).round() as i32,
-        ));
+    // If native start_dragging() already moved the window on its own, stop manual positioning.
+    if let Ok(cur) = w.outer_position() {
+        if (cur.x - st.last.0).abs() > 2 || (cur.y - st.last.1).abs() > 2 {
+            *guard = None;
+            return false;
+        }
     }
+    let nx = st.ox + (dx * st.sf).round() as i32;
+    let ny = st.oy + (dy * st.sf).round() as i32;
+    if (nx, ny) != st.last {
+        let _ = w.set_position(PhysicalPosition::new(nx, ny));
+        st.last = (nx, ny);
+        *guard = Some(st);
+    }
+    true
 }
 
 #[tauri::command]

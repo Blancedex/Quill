@@ -1258,8 +1258,8 @@
   });
   let resizeRaf = 0;
   let resizeEndT = 0;
-  let wpResizeT = 0;
   addEventListener('resize', () => {
+    if (innerWidth < 100 || innerHeight < 100) return;
     document.body.classList.add('resizing');
     clearTimeout(resizeEndT);
     resizeEndT = setTimeout(() => {
@@ -1272,13 +1272,8 @@
         syncTop();
         resizeGridCanvas();
         if (S.ready) reposition();
-      });
-    }
-    if (!wpResizeT) {
-      wpResizeT = setTimeout(() => {
-        wpResizeT = 0;
         wpSync();
-      }, 80);
+      });
     }
   });
 
