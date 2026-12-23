@@ -383,8 +383,10 @@ fn create_tab_webview(app: &AppHandle, tab: &Tab, space_id: &str) -> tauri::Resu
 
     // Home is one of Quill's own pages: a local webview with IPC, no page scripts, no profile.
     if tab.url == HOME_URL {
+        // Drops go to the page itself (the wallpaper picker takes a dropped image), not to Tauri's file handler.
         let builder = WebviewBuilder::new(HOME_LABEL, WebviewUrl::App("home.html".into()))
-            .background_color(PAGE_BG);
+            .background_color(PAGE_BG)
+            .disable_drag_drop_handler();
         return window.add_child(
         builder,
         LogicalPosition::new(side, top),
