@@ -63,6 +63,8 @@ pub struct HomeSettings {
     pub pan_x: f64,
     pub pan_y: f64,
     pub clock_24h: bool,
+    /// Light theme. Set from Home's toggle or from Settings; the strip, sidebar and find bar follow it.
+    pub light: bool,
     /// Widget positions, styles and quick tasks. Owned by the Home page, stored as-is.
     pub widgets: serde_json::Value,
 }
@@ -77,6 +79,7 @@ impl Default for HomeSettings {
             pan_x: 0.0,
             pan_y: 0.0,
             clock_24h: true,
+            light: false,
             widgets: serde_json::Value::Null,
         }
     }
