@@ -43,7 +43,7 @@ body.page, body.open { --bar: #181716; --tabbar: #121110; }
 body.snap #pillbox { transition: none !important; }
 
 /* ---- tab row (horizontal layout) ---- */
-#row1 { display: none; align-items: flex-end; height: 34px; padding: 0 0 0 10px; gap: 4px; flex: none; background: var(--tabbar); }
+#row1 { display: none; align-items: flex-end; height: 34px; padding: 0 0 0 10px; gap: 4px; flex: none; background: var(--tabbar); transition: background-color .3s ease; }
 body.h #row1 { display: flex; }
 #tabs { display: flex; align-items: flex-end; gap: 2px; flex: 0 1 auto; min-width: 0; height: 100%; overflow: hidden; }
 .chip { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px 0 10px; border-radius: 9px 9px 0 0;
@@ -70,9 +70,9 @@ body.page .chip.active, body.open .chip.active { background: var(--bar); }
 #win1 { margin-left: auto; align-self: stretch; display: flex; }
 
 /* ---- toolbar row ---- */
-#row2 { position: relative; display: flex; align-items: center; height: 40px; padding: 0 0 0 12px; flex: none; background: var(--bar); }
+#row2 { position: relative; display: flex; align-items: center; height: 40px; padding: 0 0 0 12px; flex: none; background: var(--bar); transition: background-color .3s ease; }
 .nav { display: flex; align-items: center; gap: 2px; }
-.ib { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; color: var(--fg); opacity: .62; flex: none; }
+.ib { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; color: var(--fg); opacity: .62; flex: none; transition: opacity .25s ease, background .2s; }
 .ib.sm { width: 26px; height: 26px; }
 .ib:hover:not(:disabled) { background: var(--hov); opacity: 1; }
 .ib:disabled { opacity: .25; cursor: default; }
@@ -89,19 +89,19 @@ body.h { --pr: 104px; }
 body.page #pillbox, body.open #pillbox { left: var(--pl); width: calc(100% - var(--pl) - var(--pr)); }
 body.page #pillbox { background: var(--pill); box-shadow: inset 0 0 0 1px var(--line); }
 body.open #pillbox { background: var(--pill); box-shadow: inset 0 0 0 1px var(--line), 0 0 0 3px var(--glow); }
-#pill { position: absolute; inset: 0; padding: 0 12px; border-radius: 99px; color: var(--mut); display: flex; align-items: center; justify-content: center; gap: 8px; }
+#pill { position: absolute; inset: 0; padding: 0 12px; border-radius: 99px; color: var(--mut); display: flex; align-items: center; justify-content: center; gap: 8px; transition: opacity .2s ease, visibility .2s; }
 #pill:hover { color: var(--fg); }
 body.page #pill { justify-content: flex-start; }
-body.open #pill { visibility: hidden; }
+body.open #pill { opacity: 0; visibility: hidden; }
 .si { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; flex: none; display: none; }
 body.page .si, body.open .si { display: block; }
 #urltext { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#urlin { display: none; position: absolute; inset: 0; width: 100%; padding: 0 130px 0 14px; border: 0; outline: 0; background: none;
+#urlin { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s ease, visibility .2s; position: absolute; inset: 0; width: 100%; padding: 0 130px 0 14px; border: 0; outline: 0; background: none;
   font-size: 12.5px; color: var(--fg); border-radius: 99px; -webkit-user-select: text; user-select: text; }
 #urlin::placeholder { color: var(--dim); }
-body.open #urlin { display: block; }
-#hint { display: none; position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--dim); pointer-events: none; white-space: nowrap; }
-body.open #hint { display: block; }
+body.open #urlin { opacity: 1; visibility: visible; pointer-events: auto; }
+#hint { opacity: 0; transition: opacity .2s ease; position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--dim); pointer-events: none; white-space: nowrap; }
+body.open #hint { opacity: 1; }
 
 .right { margin-left: auto; display: flex; align-items: center; height: 100%; }
 #win2 { display: flex; height: 100%; margin-left: 6px; }
