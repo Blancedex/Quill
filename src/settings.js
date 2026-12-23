@@ -14,7 +14,8 @@ document.querySelectorAll('.ni').forEach((b) => b.addEventListener('click', () =
 const close = () => invoke('cmd_close_overlay', { label: 'settings' });
 $('openfull').addEventListener('click', () => invoke('cmd_open_full_settings'));
 $('x').addEventListener('click', close);
-addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+const wpOpen = () => { const w = document.getElementById('wpick'); return !!w && !w.hidden; };
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !wpOpen()) close(); if (e.key === 'Escape' && wpOpen()) closeWp(); });
 
 for (const [v, n] of ENGINES) { const o = document.createElement('option'); o.value = v; o.textContent = n; $('engine').appendChild(o); }
 
@@ -120,6 +121,7 @@ document.querySelectorAll('#theme button[data-v]').forEach((b) => b.addEventList
 }));
 invoke('home_init').then((h) => {
   const s = h.settings;
+  HOME = s;
   paintTheme(!!s.light);
   $('blur').value = s.blur; $('exposure').value = s.exposure; $('opacity').value = s.opacity;
 }).catch(() => {});
@@ -164,3 +166,74 @@ function enhance(sel) {
   draw();
 }
 document.querySelectorAll('select').forEach(enhance);
+
+// Wallpaper: Choose opens a small popup to click or drop an image. The picture is shrunk to
+// 1920 px and saved through Home (the same save as Home's own picker), so Home, the strip and
+// the sidebar all follow it.
+let HOME = null;
+const wpStyle = document.createElement('style');
+wpStyle.textContent = `
+#wpick{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:300px;padding:18px;border-radius:20px;background:#252321;border:1px solid rgba(255,255,255,.08);box-shadow:0 14px 34px rgba(0,0,0,.5);z-index:50;display:flex;flex-direction:column;gap:12px}
+#wpick[hidden]{display:none}
+#wpick h4{font-size:14px;font-weight:600}
+#wpick .dz{height:120px;border:1.5px dashed rgba(241,238,234,.22);border-radius:14px;display:grid;place-items:center;text-align:center;padding:12px;color:#8f8b86;cursor:pointer}
+#wpick .dz.over{border-color:#f1eeea;color:#f1eeea;background:rgba(255,255,255,.04)}
+#wpick .btn{width:100%;padding:8px 12px}
+#wpick .btn[hidden]{display:none}
+`;
+document.head.append(wpStyle);
+const WPM = document.createElement('div');
+WPM.id = 'wpick';
+WPM.hidden = true;
+WPM.innerHTML = '<h4>Wallpaper</h4><div class="dz" id="wpdz">Drop an image here, or click to choose one</div><button class="btn" id="wprm2">Remove wallpaper</button><input type="file" id="wpfile" accept="image/*" hidden>';
+document.body.append(WPM);
+const dz = $('wpdz');
+function openWp() {
+  WPM.hidden = false;
+  dz.textContent = 'Drop an image here, or click to choose one';
+  $('wprm2').hidden = !(HOME && String(HOME.wallpaper || '').startsWith('data:'));
+}
+function closeWp() { WPM.hidden = true; }
+function setWp(value) {
+  if (HOME) HOME.wallpaper = value;
+  invoke('cmd_home_patch', { patch: { wallpaper: value } }).catch(() => {});
+  closeWp();
+}
+function loadWp(file) {
+  if (!/^image\//.test(file.type)) { dz.textContent = 'That file is not an image'; return; }
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    const k = Math.min(1, 1920 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * k);
+    c.height = Math.round(img.naturalHeight * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    const data = c.toDataURL('image/jpeg', 0.85);
+    if (data.length > 2.5e6) { dz.textContent = 'That image is too large'; return; }
+    setWp(data);
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); dz.textContent = 'Could not read that image'; };
+  img.src = url;
+}
+$('wpchoose').addEventListener('click', (e) => { e.stopPropagation(); openWp(); });
+if ($('wprm')) $('wprm').addEventListener('click', () => setWp('ambient'));
+$('wprm2').addEventListener('click', () => setWp('ambient'));
+dz.addEventListener('click', () => $('wpfile').click());
+dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+dz.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dz.classList.remove('over');
+  const f = e.dataTransfer && e.dataTransfer.files[0];
+  if (f) loadWp(f);
+});
+$('wpfile').addEventListener('change', () => {
+  const f = $('wpfile').files[0];
+  if (f) loadWp(f);
+  $('wpfile').value = '';
+});
+document.addEventListener('mousedown', (e) => {
+  if (!WPM.hidden && !WPM.contains(e.target) && e.target.id !== 'wpchoose') closeWp();
+});
