@@ -57,12 +57,13 @@ pub fn plugin() -> TauriPlugin<Wry> {
 }
 
 /// Whether Quill is the app in front: the main window is focused, or the address suggestions
-/// are showing (that popup never takes the keyboard, but it is part of Quill).
+/// popup has the focus itself (clicking a row). A popup that is only showing does not count,
+/// so it goes away when another app takes the focus.
 fn quill_focused(app: &AppHandle) -> bool {
     let main = app.get_window("main").and_then(|w| w.is_focused().ok()).unwrap_or(false);
     let popup = app
         .get_webview_window("suggest")
-        .map(|s| s.is_visible().unwrap_or(false))
+        .map(|s| s.is_focused().unwrap_or(false))
         .unwrap_or(false);
     main || popup
 }
@@ -80,7 +81,15 @@ pub fn start_watch(app: &AppHandle) {
             if on != last {
                 last = on;
                 let b = a.clone();
-                let _ = a.run_on_main_thread(move || set_active(&b, on));
+                let _ = a.run_on_main_thread(move || {
+                    set_active(&b, on);
+                    // Quill is no longer in front: hide the suggestions popup with it.
+                    if !on {
+                        if let Some(s) = b.get_webview_window("suggest") {
+                            let _ = s.hide();
+                        }
+                    }
+                });
             }
         }
     });
