@@ -4,15 +4,13 @@ mod browser;
 mod keys;
 mod model;
 
-use model::{AppState, Model, EDGE_W, RESIZE_W, STRIP_H};
+use model::{AppState, Model, EDGE_W, RESIZE_W, SIDEBAR_W, STRIP_H, TABS_H};
 use std::sync::Mutex;
 use tauri::webview::WebviewBuilder;
 use tauri::window::{Color, WindowBuilder};
 use tauri::{LogicalPosition, LogicalSize, Manager, Theme, WebviewUrl};
 
 /// Mockup sizes (browser.rs uses the same values).
-const SIDEBAR_W: f64 = 240.0;
-const TABS_H: f64 = 34.0;
 
 /// The chrome grey shared by the sidebar, the top strip and the resize edges.
 const CHROME_BG: Color = Color(28, 28, 30, 255);
