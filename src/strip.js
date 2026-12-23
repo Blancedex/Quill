@@ -99,9 +99,6 @@ function render() {
 
   const t = activeTab();
   const home = !t || t.url === HOME;
-  // Going between Home and a website changes the pill's width: jump, do not animate (a tab was
-  // opened or switched; only opening and closing the address bar morphs).
-  if (document.body.classList.contains('page') === home) snapPill();
   document.body.classList.toggle('home', home);
   document.body.classList.toggle('page', !home);
   if (!open) $('urltext').textContent = t ? shown(t.url) : '';
