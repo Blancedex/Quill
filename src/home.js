@@ -210,6 +210,7 @@
   }
   function setLight(on, save) {
     light = on;
+    if (save) invoke('cmd_home_patch', { patch: { light: on } }).catch(() => {});
     document.documentElement.dataset.theme = on ? 'light' : 'dark';
     $('#lt').checked = on;
     tint();
@@ -1218,6 +1219,8 @@
     const w = H.settings.widgets;
     H.settings = Object.assign(H.settings, s);
     H.settings.widgets = w;
+    // A change made in Settings arrives here: follow it.
+    if (typeof s.light === 'boolean' && s.light !== light) setLight(s.light, false);
     applySettings();
     tick();
   };
@@ -1275,7 +1278,7 @@
     S.py = c.y;
     wpos();
     loadWidgets(H.settings.widgets);
-    setLight(light, false);
+    setLight(!!H.settings.light, false);
     S.w.forEach(build);
     drawEngine(H.engine);
     resizeGridCanvas();
