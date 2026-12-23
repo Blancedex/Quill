@@ -1,6 +1,7 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="settings.css"></head>
+<link rel="stylesheet" href="settings.css">
+<script>if (location.search.includes("full")) document.documentElement.classList.add("full");</script></head>
 <body>
 <div class="box">
   <nav>
@@ -11,6 +12,7 @@
     <button class="ni" data-p="search">Search</button>
     <button class="ni" data-p="privacy">Privacy</button>
     <button class="ni" data-p="shortcuts">Shortcuts</button>
+    <button class="btn" id="openfull" style="margin:16px 12px 0">Open full settings menu</button>
   </nav>
   <main>
     <button id="x" aria-label="Close"><svg viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11"/></svg></button>
