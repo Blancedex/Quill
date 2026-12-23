@@ -65,7 +65,8 @@ body.page .chip.active, body.open .chip.active { background: var(--bar); }
 .fav.home { background: none; color: var(--mut); }
 .chip.active .fav.home { color: var(--fg); }
 .sleepdot { width: 7px; height: 7px; flex: none; border-radius: 50%; border: 1.3px solid var(--mut); }
-#newtab { flex: none; align-self: center; }
+/* The chip is 28 px tall and sits on the bottom of the 34 px row, so its centre is 20 px down. */
+#newtab { flex: none; align-self: flex-end; margin-bottom: 1px; }
 #win1 { margin-left: auto; align-self: stretch; display: flex; }
 
 /* ---- toolbar row ---- */
