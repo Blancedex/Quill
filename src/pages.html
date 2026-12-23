@@ -163,7 +163,7 @@
       const p = PAGES[page];
       $('title').textContent = p.title;
       $('act').textContent = p.act;
-      $('act').disabled = page !== 'history' && page !== 'bookmarks';
+      $('act').disabled = page !== 'history';
       $('q').placeholder = p.ph;
       slide(page, still);
     }
@@ -180,7 +180,6 @@
     document.querySelectorAll('#pages button[data-p]').forEach((b) => b.addEventListener('click', () => go(b.dataset.p)));
     $('act').addEventListener('click', () => {
       if (page === 'history') invoke('cmd_clear_history').then(load);
-      else if (page === 'bookmarks') invoke('cmd_go_page', { name: 'bookmarks' }).then(() => {}); // placeholder, see BUGS.md B17
     });
     $('q').addEventListener('input', draw);
     $('gear').addEventListener('click', () => invoke('cmd_open_full_settings'));
