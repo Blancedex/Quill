@@ -50,7 +50,8 @@ body.h #row1 { display: flex; }
   color: var(--mut); flex: 0 1 185px; width: 185px; min-width: 120px; max-width: 185px; }
 .chip:hover { background: var(--hov); color: var(--fg); }
 .chip.active { background: var(--hov); color: var(--fg); }
-body.page .chip.active, body.open .chip.active { background: var(--tab); }
+/* The active tab is the toolbar colour, so it joins the toolbar below it (like Brave). */
+body.page .chip.active, body.open .chip.active { background: var(--bar); }
 .chip.asleep { opacity: .45; }
 .chip.loading .fav { opacity: .45; }
 .chip .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
