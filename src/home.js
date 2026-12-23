@@ -1222,6 +1222,7 @@
     // A change made in Settings arrives here: follow it.
     if (typeof s.light === 'boolean' && s.light !== light) setLight(s.light, false);
     applySettings();
+    applyWallpaper();
     tick();
   };
   window.__qPanel = (name) => { if (S.edit) setEdit(false); panelName = name; drawPanel(); };
