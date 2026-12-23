@@ -79,10 +79,6 @@ fn rect(x: f64, y: f64, w: f64, h: f64) -> Rect {
     }
 }
 
-/// While the tab layout is being switched the page area stays hidden for a moment, so the user
-/// does not see it half-resized (Rust moves several webviews one after the other).
-static SWAPPING: AtomicBool = AtomicBool::new(false);
-
 /// Tabs that were created by searching from Home, and the Home tab they can go back to.
 fn from_home() -> &'static Mutex<std::collections::HashSet<u64>> {
     static F: OnceLock<Mutex<std::collections::HashSet<u64>>> = OnceLock::new();
@@ -314,7 +310,7 @@ pub fn layout(app: &AppHandle) {
                     continue;
                 }
                 put(&wv, side, top, w - side - RESIZE_W, body_h);
-                set_vis(&wv, !SWAPPING.load(Ordering::SeqCst));
+                set_vis(&wv, true);
             } else if !hold {
                 set_vis(&wv, false);
             }
@@ -1477,15 +1473,8 @@ pub async fn cmd_set_layout(app: AppHandle, name: String) {
         m.data.layout = name;
         m.save();
     });
-    SWAPPING.store(true, Ordering::SeqCst);
     layout(&app);
     push_state(&app);
-    let a = app.clone();
-    std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(160));
-        SWAPPING.store(false, Ordering::SeqCst);
-        layout(&a);
-    });
 }
 
 /// Focus mode: the mouse touched the top edge (show the strip) or left the strip (hide it).
