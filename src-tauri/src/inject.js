@@ -91,3 +91,122 @@
   if (document.documentElement) addCss();
   else document.addEventListener('DOMContentLoaded', addCss, { once: true });
 })();
+
+// Find in page (Ctrl+F). Called by Rust with window.__qFind(). The bar lives in a shadow root,
+// so the page's own CSS cannot touch it. It fades in and out and follows the system light or dark theme.
+(() => {
+  if (window.__qFindInit) return;
+  Object.defineProperty(window, '__qFindInit', { value: true });
+
+  const THEMES = {
+    dark: { bg: '#2a2826', fg: '#f1eeea', mut: '#8f8b86', line: 'rgba(255,255,255,.08)', hover: '#383533', shadow: 'rgba(0,0,0,.35)', miss: '#d1776f' },
+    light: { bg: '#fbfaf8', fg: '#1d1c1b', mut: '#6f6a65', line: 'rgba(0,0,0,.10)', hover: '#ecE9e5', shadow: 'rgba(0,0,0,.14)', miss: '#b8443b' },
+  };
+  // The bar follows Quill's own theme, passed in by Rust through __qFind(theme). Quill is dark only for now.
+  let theme = 'dark';
+  let host = null, root = null, input = null, bar = null, timer = 0, open = false;
+
+  const css = (t) => `
+    :host { all: initial; }
+    .bar {
+      position: fixed; top: 12px; right: 16px; z-index: 2147483647;
+      width: 340px; height: 44px; box-sizing: border-box;
+      display: flex; align-items: center; gap: 8px; padding: 0 6px 0 16px;
+      border-radius: 99px; background: ${t.bg}; color: ${t.fg};
+      border: 1px solid ${t.line}; box-shadow: 0 8px 24px ${t.shadow};
+      font: 15px/1 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+      opacity: 0; transform: translateY(-6px) scale(.98);
+      transition: opacity 160ms ease, transform 180ms cubic-bezier(.2,.7,.2,1);
+      pointer-events: none;
+    }
+    .bar.open { opacity: 1; transform: none; pointer-events: auto; }
+    .bar.still { transition: none; }
+    .ic { width: 16px; height: 16px; flex: none; fill: none; stroke: ${t.mut}; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    input {
+      flex: 1; min-width: 0; background: none; border: 0; outline: none; padding: 0;
+      color: ${t.fg}; font: inherit; caret-color: ${t.fg};
+    }
+    input::placeholder { color: ${t.mut}; }
+    .bar.miss input { color: ${t.miss}; }
+    .btns { display: flex; gap: 2px; }
+    button {
+      width: 30px; height: 30px; border-radius: 50%; border: 0; padding: 0; cursor: pointer;
+      background: none; display: grid; place-items: center; transition: background 120ms ease;
+    }
+    button:hover { background: ${t.hover}; }
+    button:focus-visible { outline: 2px solid ${t.mut}; outline-offset: -2px; }
+    button svg { width: 14px; height: 14px; fill: none; stroke: ${t.fg}; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    @media (prefers-reduced-motion: reduce) {
+      .bar, button { transition: none !important; }
+    }`;
+
+  const svg = (d, cls) => `<svg class="${cls || ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+
+  function build() {
+    host = document.createElement('div');
+    host.setAttribute('data-quill-find', '');
+    // Keys typed in the bar must not reach the page's own shortcuts.
+    for (const ev of ['keydown', 'keyup', 'keypress']) host.addEventListener(ev, (e) => e.stopPropagation());
+    root = host.attachShadow({ mode: 'closed' });
+    const t = THEMES[theme];
+    root.innerHTML = `<style>${css(t)}</style>
+      <div class="bar" role="search">
+        ${svg('M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M20 20l-4-4', 'ic')}
+        <input type="text" placeholder="Find in page" aria-label="Find in page" autocomplete="off" spellcheck="false">
+        <div class="btns">
+          <button type="button" data-a="prev" aria-label="Previous match" title="Previous (Shift+Enter)">${svg('M6 15l6-6 6 6')}</button>
+          <button type="button" data-a="next" aria-label="Next match" title="Next (Enter)">${svg('M6 9l6 6 6-6')}</button>
+          <button type="button" data-a="close" aria-label="Close find" title="Close (Esc)">${svg('M6 6l12 12M18 6L6 18')}</button>
+        </div>
+      </div>`;
+    bar = root.querySelector('.bar');
+    input = root.querySelector('input');
+    input.addEventListener('input', () => search(false));
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); search(e.shiftKey); }
+      else if (e.key === 'Escape') { e.preventDefault(); close(); }
+    });
+    root.querySelector('[data-a=prev]').addEventListener('click', () => search(true));
+    root.querySelector('[data-a=next]').addEventListener('click', () => search(false));
+    root.querySelector('[data-a=close]').addEventListener('click', close);
+    document.documentElement.appendChild(host);
+  }
+
+  function retheme() {
+    if (root) root.querySelector('style').textContent = css(THEMES[theme]);
+  }
+
+  // window.find returns false when nothing matches; the input turns to the miss colour so the user sees it.
+  function search(backwards) {
+    const q = input.value;
+    if (!q) { getSelection().removeAllRanges(); bar.classList.remove('miss'); return; }
+    const found = window.find(q, false, backwards, true, false, false, false);
+    bar.classList.toggle('miss', !found);
+  }
+
+  function show() {
+    if (!host) build();
+    clearTimeout(timer);
+    open = true;
+    // Opening again while the bar is still there: keep the text and select it.
+    bar.classList.add('open');
+    requestAnimationFrame(() => { input.focus(); input.select(); });
+  }
+
+  function close() {
+    if (!open) return;
+    open = false;
+    bar.classList.remove('open');
+    getSelection().removeAllRanges();
+    bar.classList.remove('miss');
+    input.blur();
+    // Nothing to hide after the fade; the bar stays invisible and does not take clicks.
+  }
+
+  // Called from Rust on Ctrl+F. Opens the bar, or focuses it again if it is already open.
+  window.__qFind = (name) => {
+    if (name === 'light' || name === 'dark') { theme = name; retheme(); }
+    if (open) { input.focus(); input.select(); return; }
+    show();
+  };
+})();
