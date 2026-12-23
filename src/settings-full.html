@@ -1,0 +1,78 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="settings-full.css">
+<script>if (location.search.includes("full")) document.documentElement.classList.add("full");</script></head>
+<body>
+<div class="wp"></div>
+<nav class="nav" id="nav">
+  <div class="pages">
+    <button data-p="downloads">Downloads</button>
+    <button data-p="history">History</button>
+    <button data-p="bookmarks">Bookmarks</button>
+    <button data-p="extensions">Extensions</button>
+  </div>
+  <span class="sep"></span>
+  <button class="gear on" title="Settings" aria-label="Settings">
+    <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4"/></svg>
+  </button>
+</nav>
+<div class="box">
+  <div class="side">
+  <h1>Settings</h1>
+  <nav>
+    <button class="ni on" data-p="appearance">Appearance</button>
+    <button class="ni" data-p="tabs">Tabs &amp; layout</button>
+    <button class="ni" data-p="performance">Performance</button>
+    <button class="ni" data-p="search">Search</button>
+    <button class="ni" data-p="privacy">Privacy</button>
+    <button class="ni" data-p="shortcuts">Shortcuts</button>
+    <button class="btn" id="openfull">Open full settings menu</button>
+  </nav>
+  </div>
+  <main>
+    <button id="x" aria-label="Close"><svg viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11"/></svg></button>
+    <div class="body">
+      <section id="p-appearance"><h2>Theme and look</h2>
+        <div class="row"><div class="l"><b>Theme</b><i>Applies to the browser and Home.</i></div><div class="seg" id="theme"><button data-v="dark" class="on">Dark</button><button data-v="light">Light</button><button disabled title="Soon">System</button></div></div>
+        <div class="row"><div class="l"><b>Chrome tint</b><i>Colour of the toolbar and tabs</i></div><div class="sw" aria-label="Chrome tint (soon)"><button disabled style="--c:#1f1e1d" title="Soon"></button><button disabled style="--c:#2a2220" title="Soon"></button><button disabled style="--c:#2a2430" title="Soon"></button><button disabled style="--c:#222a36" title="Soon"></button><button disabled style="--c:#1f2b25" title="Soon"></button><button disabled style="--c:#33231f" title="Soon"></button></div></div>
+        <div class="row"><div class="l"><b>Wallpaper</b><i>Choose an image, or remove it.</i></div><button class="btn" disabled>Choose</button></div>
+        <div class="row"><div class="l"><b>Blur</b><i>How much the wallpaper is softened.</i></div><input type="range" class="sl" id="blur" min="0" max="80" step="1"></div>
+        <div class="row"><div class="l"><b>Exposure</b><i>Brightness of the wallpaper.</i></div><input type="range" class="sl" id="exposure" min="0.4" max="1.4" step="0.01"></div>
+        <div class="row"><div class="l"><b>Opacity</b><i>How much the wallpaper shows.</i></div><input type="range" class="sl" id="opacity" min="0" max="1" step="0.01"></div>
+        <div class="row"><div class="l"><b>Background position</b><i>Pan the wallpaper back to centre.</i></div><button class="btn" id="resetpan">Reset</button></div>
+      </section>
+      <section id="p-tabs" hidden><h2>Tabs and layout</h2>
+        <div class="row"><div class="l"><b>Layout</b><i>Tabs in a row at the top, or in a sidebar.</i></div><div class="seg" id="layout"><button data-v="vertical">Vertical</button><button data-v="horizontal">Horizontal</button></div></div>
+        <div class="row"><div class="l"><b>Keep sidebar open</b><i>Stay open instead of showing on hover.</i></div><button class="tg" id="pinned"></button></div>
+        <div class="sub">Spaces</div>
+        <div id="spaces"></div>
+      </section>
+      <section id="p-performance" hidden><h2>Performance</h2>
+        <div class="row"><div class="l"><b>Sleep unused tabs after</b><i>Sleeping tabs free their memory and reload when opened.</i></div>
+          <select id="sleep"><option value="0">Never</option><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">60 min</option></select></div>
+      </section>
+      <section id="p-search" hidden><h2>Search</h2>
+        <div class="row"><div class="l"><b>Search engine</b><i>Used for anything that is not an address.</i></div><select id="engine"></select></div>
+      </section>
+      <section id="p-privacy" hidden><h2>Privacy</h2>
+        <div class="row"><div class="l"><b>Clear history</b><i>Removes the list of visited pages.</i></div><button class="btn danger" id="ch">Clear</button></div>
+        <div class="row"><div class="l"><b>Clear site data of this space</b><i>Cookies and storage of the current space.</i></div><button class="btn danger" id="cs">Clear</button></div>
+      </section>
+      <section id="p-shortcuts" hidden><h2>Shortcuts</h2>
+        <div class="row"><div class="l"><b>New tab</b></div><kbd>Ctrl+T</kbd></div>
+        <div class="row"><div class="l"><b>Close tab</b></div><kbd>Ctrl+W</kbd></div>
+        <div class="row"><div class="l"><b>Search / address</b></div><kbd>Ctrl+L</kbd></div>
+        <div class="row"><div class="l"><b>Zoom in / out / reset</b></div><kbd>Ctrl + &nbsp;&minus;&nbsp; 0</kbd></div>
+      </section>
+    </div>
+  </main>
+</div>
+<script>
+  const fill = (r) => r.style.setProperty('--p', ((r.value - r.min) / (r.max - r.min) * 100) + '%');
+  document.querySelectorAll('input[type=range]').forEach((r) => { fill(r); r.addEventListener('input', () => fill(r)); });
+  document.querySelectorAll('.pages button').forEach((b) => b.addEventListener('click', () => {
+    window.__TAURI__.core.invoke('cmd_go_page', { name: b.dataset.p });
+  }));
+</script>
+<script src="settings.js"></script>
+</body></html>
