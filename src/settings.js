@@ -149,7 +149,9 @@ function enhance(sel) {
   btn.addEventListener('click', (e) => { e.stopPropagation(); draw(); menu.hidden = !menu.hidden; });
   addEventListener('click', () => { menu.hidden = true; });
   // The value is set from code after the state arrives; keep the label in step with it.
-  setInterval(() => { if (menu.hidden) draw(); }, 500);
+  // Redraw only when the value has changed; the menu list itself is only rebuilt when opened.
+  let last = sel.value;
+  setInterval(() => { if (menu.hidden && sel.value !== last) { last = sel.value; draw(); } }, 500);
   draw();
 }
 document.querySelectorAll('select').forEach(enhance);
