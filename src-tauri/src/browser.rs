@@ -16,8 +16,6 @@ use tauri::{
 const INIT_JS: &str = include_str!("inject.js");
 
 /// Mockup sizes. These shadow the older values glob-imported from model.rs.
-const SIDEBAR_W: f64 = 240.0;
-const TABS_H: f64 = 34.0;
 
 /// New webviews start white by default, which shows as a flash before the page paints.
 /// Page and Home webviews start in Home's near-black, the command bar in the sidebar grey.
@@ -124,7 +122,7 @@ fn strip_h(app: &AppHandle) -> f64 {
 
 /// Where the address input sits: over the pill in the strip.
 fn pill_top(app: &AppHandle) -> f64 {
-    (strip_h(app) - 34.0).max(6.0)
+    (strip_h(app) - TABS_H).max(6.0)
 }
 
 fn settings_size(w: f64, h: f64) -> (f64, f64) {
@@ -321,7 +319,7 @@ pub fn layout(app: &AppHandle) {
     }
     if let Some(p) = app.get_webview("palette") {
         let pw = (w - 40.0).min(640.0);
-        let pill = (top - 34.0).max(6.0);
+        let pill = (top - TABS_H).max(6.0);
         let _ = p.set_bounds(rect((w - pw) / 2.0, pill, pw, c.palette_h));
     }
 }
