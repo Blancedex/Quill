@@ -70,7 +70,8 @@
   function clampBox(x, y, w, h) {
     const W = WM();
     const Hh = HM();
-    const y0 = isH() ? 96 : 64;
+    // Keep room above a widget for its edit handles, which sit above the box and were hidden under the strip.
+    const y0 = (isH() ? TOP_H : TOP_V) + 44;
     return {
       x: Math.max(24, Math.min(Math.max(24, W - w - 70), x)),
       y: Math.max(y0, Math.min(Math.max(y0, Hh - h - 84), y)),
