@@ -1573,7 +1573,17 @@ fn wp_store() -> &'static Mutex<serde_json::Value> {
 /// wallpaper from these numbers.
 #[tauri::command]
 pub async fn cmd_wp_sync(app: AppHandle, payload: serde_json::Value) {
-    *wp_store().lock().unwrap() = payload.clone();
+    {
+        let mut store = wp_store().lock().unwrap();
+        // The image is sent only when it changes: keep the last one for windows that open later.
+        let mut full = payload.clone();
+        if full.get("img").is_none() {
+            if let Some(img) = store.get("img") {
+                full["img"] = img.clone();
+            }
+        }
+        *store = full;
+    }
     let _ = app.emit("wp", payload);
 }
 
