@@ -130,6 +130,13 @@ function applyWp(p) {
   c.style.width = (1.4 * p.W) + 'px';
   c.style.height = (1.4 * p.H) + 'px';
   c.style.transform = 'translate3d(' + p.px + 'px,' + p.py + 'px,0)';
+  // Home's image wallpaper: sent only when it changes ('img' present); blur follows Home's blur setting.
+  if ('img' in p) {
+    c.style.backgroundImage = p.img ? 'url("' + p.img + '")' : '';
+    c.style.backgroundSize = p.img ? 'cover' : '';
+    c.style.backgroundPosition = p.img ? 'center' : '';
+  }
+  c.style.filter = p.bl ? 'blur(' + p.bl + 'px)' : '';
   $('expc').style.background = p.exp;
 }
 
