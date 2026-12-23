@@ -1478,8 +1478,8 @@ pub async fn cmd_open_full_settings(app: AppHandle) {
 fn find_in_page(app: &AppHandle) {
     if let Some(id) = with(app, |m| m.active_tab_id()) {
         if let Some(wv) = app.get_webview(&tab_label(id)) {
-            // The bar follows Quill's own light/dark choice, which Home sends with the wallpaper numbers.
-            let light = wp_store().lock().unwrap().get("light").and_then(|v| v.as_bool()).unwrap_or(false);
+            // The bar follows Quill's own light/dark choice (Home settings).
+            let light = with(app, |m| m.data.home.light);
             let theme = if light { "light" } else { "dark" };
             let _ = wv.eval(format!("window.__qFind&&window.__qFind('{theme}')"));
         }
