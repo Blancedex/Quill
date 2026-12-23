@@ -326,6 +326,9 @@ pub fn layout(app: &AppHandle) {
 
 /// Make sure the active tab has a webview (tabs load lazily), then lay out and refresh the UI.
 pub fn sync(app: &AppHandle) {
+    // The tab strip hears about the new active tab before the page under it changes (B30: the page
+    // showed Home while the strip still showed the old tab for a moment).
+    push_state(app);
     let active = with(app, |m| m.active_tab_with_space());
     if let Some((tab, space_id)) = &active {
         if app.get_webview(&label_of(tab)).is_none() {
