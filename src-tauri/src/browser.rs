@@ -1325,7 +1325,6 @@ fn build_menu(app: &AppHandle, show: bool) {
 }
 
 /// Address suggestions: a transparent popup window like the menu, created hidden at start-up.
-/// It is not focusable, so showing it never takes the keyboard away from the address input.
 fn build_suggest(app: &AppHandle) {
     if app.get_webview_window("suggest").is_some() {
         return;
@@ -1342,7 +1341,6 @@ fn build_suggest(app: &AppHandle) {
         .always_on_top(true)
         .visible(false)
         .focused(false)
-        .focusable(false)
         .build();
 }
 
@@ -1637,8 +1635,11 @@ pub async fn cmd_suggest(app: AppHandle, payload: serde_json::Value, x: f64, y: 
     let _ = s.set_position(LogicalPosition::new(ox + x - SUGGEST_PAD, oy + y - SUGGEST_PAD));
     let _ = app.emit("suggest", payload);
     if !s.is_visible().unwrap_or(false) {
-        // The popup is not focusable, so the address input in the strip keeps the keyboard.
         let _ = s.show();
+        // Showing a window activates it; the address input in the strip must keep the keyboard.
+        if let Some(st) = app.get_webview("strip") {
+            let _ = st.set_focus();
+        }
     }
 }
 
