@@ -10,6 +10,7 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 const KEYS: &[(&str, &str)] = &[
     ("Ctrl+T", "new_tab"),
     ("Ctrl+L", "open_location"),
+    ("Ctrl+F", "find"),
     ("Ctrl+W", "close_tab"),
     ("Ctrl+D", "bookmark"),
     ("Ctrl+R", "reload"),
