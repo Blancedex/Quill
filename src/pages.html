@@ -68,10 +68,6 @@
         <button data-p="bookmarks">Bookmarks</button>
         <button data-p="extensions">Extensions</button>
       </div>
-      <span class="sep"></span>
-      <button class="gear" id="gear" title="Settings" aria-label="Settings">
-        <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4"/></svg>
-      </button>
     </nav>
     <div class="head"><h1 id="title"></h1><button class="pbtn" id="act"></button></div>
     <div class="search"><input id="q" type="text" autocomplete="off" spellcheck="false"></div>
@@ -184,7 +180,6 @@
       if (page === 'history') invoke('cmd_clear_history').then(load);
     });
     $('q').addEventListener('input', draw);
-    $('gear').addEventListener('click', () => invoke('cmd_open_full_settings'));
     T.event.listen('state', () => { if (page === 'bookmarks') load(); });
 
     paintPage(true);
