@@ -235,6 +235,11 @@ body.paneled #panel { opacity: 1; pointer-events: auto; transform: none; }
 
 /* ---- focus mode (kept from 0.3.3): only search and clock stay ---- */
 body.focus .wg:not(.k-search):not(.k-clock), body.focus #rail, body.focus .wm, body.focus #dock, body.focus #panel, body.focus #ep { opacity: 0; pointer-events: none; }
+/* The only visible way out of focus mode (the dock is hidden in it). */
+#fexit { display: none; position: fixed; z-index: 40; left: 50%; transform: translateX(-50%); bottom: 18px; height: 34px; padding: 0 16px; border-radius: 99px;
+  border: 1px solid var(--line); background: color-mix(in srgb, var(--panel) 88%, transparent); color: var(--mut); font-size: 13px; cursor: pointer; }
+#fexit:hover { color: var(--fg); background: var(--hov); }
+body.focus #fexit { display: block; }
 
 /* workspace right-click menu (kept from 0.3.2) */
 .ctx { position: fixed; z-index: 60; min-width: 150px; padding: 5px; border-radius: 14px; background: color-mix(in srgb, var(--panel) 96%, transparent); border: 1px solid var(--line); }
