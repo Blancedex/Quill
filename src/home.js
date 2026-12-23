@@ -163,6 +163,14 @@
   // The strip and sidebar are separate webviews that cannot see through to Home, so they draw their
   // own copy of the wallpaper. This sends them the numbers (at most once per frame, also while panning).
   let wpT = 0;
+  // The wallpaper image goes to the strip and sidebar only when it changes (the sync runs on every pan frame).
+  var wpImgSent = null;
+  function wpImgField() {
+    const cur = String(H.settings.wallpaper || '').startsWith('data:') ? H.settings.wallpaper : '';
+    if (cur === wpImgSent) return {};
+    wpImgSent = cur;
+    return { img: cur };
+  }
   function wpSync() {
     if (wpT) return;
     wpT = requestAnimationFrame(() => {
@@ -174,6 +182,7 @@
         W: innerWidth, H: innerHeight, hx: SIDE, hy: TOP, px: S.px, py: S.py,
         st: ps('--st', '72%'), st3: ps('--st3', '75%'), wo: ps('--wo', '1'),
         exp: $('#exp').style.background || 'transparent', light, g: [g('--g1'), g('--g2'), g('--g3')],
+        bl: (Number(H.settings.blur) || 0) * 0.4, ...wpImgField(),
       } }).catch(() => {});
     });
   }
@@ -993,6 +1002,7 @@
       wp.style.backgroundPosition = '';
       wp.style.filter = '';
     }
+    wpSync();
   }
 
   // ---------- edit mode toggle ----------
