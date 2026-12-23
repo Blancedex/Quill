@@ -72,6 +72,7 @@ fn main() {
             browser::cmd_wp_get,
             browser::cmd_suggest,
             browser::cmd_suggest_hide,
+            browser::cmd_go_page,
         ])
         .on_window_event(|window, event| {
             if window.label() == "main" {
