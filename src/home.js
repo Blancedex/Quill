@@ -530,7 +530,7 @@
         q('.t2').textContent = tm + ' \u00b7 ' + dt;
       } else {
         q('.t').textContent = tm;
-        q('.sub').textContent = dt + ' \u00b7 ' + n + ' ' + (n === 1 ? 'tab' : 'tabs') + ' sleeping \u00b7 ~' + (H.freed_mb || 0) + ' MB freed';
+        q('.sub').textContent = dt + ' \u00b7 ' + n + ' ' + (n === 1 ? 'tab' : 'tabs') + ' sleeping \u00b7 ~' + (H.freed_mb || 0) + ' MB freed (est.)';
       }
     }
   }
