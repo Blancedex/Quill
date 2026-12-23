@@ -20,16 +20,11 @@ html, body { height: 100%; background: var(--chrome); color: var(--fg);
 body.home { background: var(--base); }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 
-/* Wallpaper copy: same gradients as Home's #wp, positioned by strip.js from the numbers Home sends. */
-#wpc { position: fixed; z-index: 0; display: none; opacity: var(--wo, 1);
-  background:
-    radial-gradient(45% 40% at 68% 28%, var(--g1), transparent var(--st, 72%)),
-    radial-gradient(50% 45% at 24% 76%, var(--g2), transparent var(--st, 72%)),
-    radial-gradient(35% 35% at 54% 52%, var(--g3), transparent var(--st3, 75%)),
-    var(--base); }
-#expc { position: fixed; inset: 0; z-index: 0; display: none; pointer-events: none; }
+/* Wallpaper copy: same pre-baked ambient texture or image as Home's #wp, positioned by strip.js. */
+#wpc { position: fixed; z-index: 0; display: none; opacity: var(--wo, 1); contain: strict; background: var(--base); background-size: 100% 100%; }
+#expc { position: fixed; inset: 0; z-index: 0; display: none; pointer-events: none; contain: strict; }
 body.home #wpc, body.home #expc { display: block; }
-#grc { position: fixed; inset: 0; z-index: 0; display: none; pointer-events: none; opacity: .06; background-repeat: repeat; }
+#grc { position: fixed; inset: 0; z-index: 0; display: none; pointer-events: none; opacity: .06; background-repeat: repeat; contain: strict; }
 body.home #grc { display: block; }
 
 #strip { position: relative; z-index: 1; display: flex; flex-direction: column; height: 100%; }
@@ -65,7 +60,7 @@ body.page .chip.active, body.open .chip.active { background: var(--bar); }
 .fav.home { background: none; color: var(--mut); }
 .chip.active .fav.home { color: var(--fg); }
 .sleepdot { width: 7px; height: 7px; flex: none; border-radius: 50%; border: 1.3px solid var(--mut); }
-#newtab { flex: none; align-self: center; }
+#newtab { flex: none; align-self: flex-end; margin-bottom: 1px; }
 #win1 { margin-left: auto; align-self: stretch; display: flex; }
 
 /* ---- toolbar row ---- */
@@ -75,7 +70,7 @@ body.page .chip.active, body.open .chip.active { background: var(--bar); }
 .ib.sm { width: 26px; height: 26px; }
 .ib:hover:not(:disabled) { background: var(--hov); opacity: 1; }
 .ib:disabled { opacity: .25; cursor: default; }
-.ib svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ib svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .ib.on { opacity: 1; }
 .ib.on svg { fill: currentColor; }
 

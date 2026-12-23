@@ -225,7 +225,8 @@ struct LayoutSignal {
 static LAYOUT_SIG: OnceLock<LayoutSignal> = OnceLock::new();
 
 fn layout_worker(app: &AppHandle) {
-    const GAP: Duration = Duration::from_millis(28);
+    const GAP: Duration = Duration::from_millis(45);
+    const EDGE_SETTLE: Duration = Duration::from_millis(140);
     let sig = LAYOUT_SIG.get().expect("layout signal initialized");
     loop {
         let wait = {
@@ -243,12 +244,31 @@ fn layout_worker(app: &AppHandle) {
             st.0 = false;
             st.1 = Instant::now();
         }
-        layout(app);
+        layout_pass(app, false);
+
+        // Wait briefly for resize idle; if another resize arrives, coalesce it before moving the edge webviews.
+        loop {
+            let mut st = sig.state.lock().unwrap();
+            if st.0 {
+                break;
+            }
+            let (guard, timeout) = sig.cv.wait_timeout(st, EDGE_SETTLE).unwrap();
+            st = guard;
+            if st.0 {
+                break;
+            }
+            if timeout.timed_out() {
+                drop(st);
+                layout_pass(app, true);
+                break;
+            }
+        }
     }
 }
 
 /// Window resize events fire for every pixel inside WM_SIZE. Coalesce them on one
-/// background worker thread (~28 ms cadence) without spawning threads or blocking WM_SIZE.
+/// background worker thread (~45 ms cadence) without spawning threads or blocking WM_SIZE,
+/// and defer the 3 border-edge webviews until resize pauses so GPU swap chains aren't thrashed.
 pub fn request_layout(app: &AppHandle) {
     let sig = LAYOUT_SIG.get_or_init(|| {
         let a = app.clone();
@@ -272,6 +292,10 @@ pub fn request_layout(app: &AppHandle) {
 /// One pass: one model read, and a bounds or visibility change is only sent when it differs
 /// from what the webview already has.
 pub fn layout(app: &AppHandle) {
+    layout_pass(app, true);
+}
+
+fn layout_pass(app: &AppHandle, include_edges: bool) {
     let Some((win, w, h)) = win_size(app) else { return };
     let c = ctx(app);
     let side = if c.focus || c.horiz {
@@ -307,14 +331,16 @@ pub fn layout(app: &AppHandle) {
     if let Some(pk) = app.get_webview("peek") {
         put(&pk, 0.0, top, SIDEBAR_W, body_h);
     }
-    if let Some(e) = app.get_webview("edge-l") {
-        put(&e, 0.0, top, RESIZE_W, body_h);
-    }
-    if let Some(e) = app.get_webview("edge-r") {
-        put(&e, w - RESIZE_W, top, RESIZE_W, body_h);
-    }
-    if let Some(e) = app.get_webview("edge-b") {
-        put(&e, 0.0, h - RESIZE_W, w, RESIZE_W);
+    if include_edges {
+        if let Some(e) = app.get_webview("edge-l") {
+            put(&e, 0.0, top, RESIZE_W, body_h);
+        }
+        if let Some(e) = app.get_webview("edge-r") {
+            put(&e, w - RESIZE_W, top, RESIZE_W, body_h);
+        }
+        if let Some(e) = app.get_webview("edge-b") {
+            put(&e, 0.0, h - RESIZE_W, w, RESIZE_W);
+        }
     }
     // While the new page is still hidden (not painted yet) the old one stays on screen.
     let hold = c
@@ -430,7 +456,8 @@ fn create_tab_webview(app: &AppHandle, tab: &Tab, space_id: &str) -> tauri::Resu
         // The full Settings page is the Settings overlay's own page, wider, in a tab.
         let src = if page == "settings" { "settings-full.html".to_string() } else { format!("pages.html?p={page}") };
         let builder = WebviewBuilder::new(tab_label(tab.id), WebviewUrl::App(src.into()))
-            .background_color(PAGE_BG);
+            .background_color(PAGE_BG)
+            .disable_drag_drop_handler();
         return window.add_child(
             builder,
             LogicalPosition::new(side, top),
@@ -1440,6 +1467,7 @@ fn build_settings(app: &AppHandle, show: bool) {
         .shadow(false)
         .resizable(false)
         .skip_taskbar(true)
+        .disable_drag_drop_handler()
         .visible(show)
         .focused(show)
         .build();

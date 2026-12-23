@@ -28,7 +28,16 @@ h2{font-size:12.5px;font-weight:500;color:var(--dim);margin:0 0 6px;padding-righ
 .l b{font-weight:600;font-size:13.5px}
 .l i{font-style:normal;color:var(--dim);font-size:12.5px}
 .sub{color:var(--dim);margin:16px 0 2px;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
-.bs{display:flex;gap:8px}
+.bs{display:flex;gap:8px;align-items:center}
+.wp-row{gap:18px;padding:10px 0}
+.wpc{display:flex;align-items:center;gap:12px;padding:6px 8px 6px 6px;border-radius:16px;background:rgba(255,255,255,.04);border:1px dashed rgba(255,255,255,.14);cursor:pointer;transition:border-color .18s,background .18s;flex:none}
+.wpc:hover,.wpc.over{border-color:rgba(241,238,234,.5);background:rgba(255,255,255,.08)}
+.wpthumb{width:54px;height:36px;border-radius:10px;flex:none;background:radial-gradient(60% 60% at 70% 30%,#4b453e,transparent),radial-gradient(60% 60% at 25% 75%,#38332e,transparent),#11100f;background-size:cover;background-position:center;border:1px solid rgba(255,255,255,.1)}
+.wptxt{display:flex;flex-direction:column;gap:1px;min-width:96px;padding-right:4px}
+.wptxt b{font-size:13px;font-weight:500;color:var(--fg)}
+.wptxt span{font-size:11.5px;color:var(--dim)}
+.full .wpc .btn{padding:6px 14px;border-radius:99px;background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.08)}
+.full .wpc .btn:hover{background:rgba(255,255,255,.16)}
 input.nm{background:#262422;border:1px solid var(--line);border-radius:10px;padding:6px 10px;width:220px;-webkit-user-select:text;user-select:text}
 /* Sliders sit in one fixed right-hand column so every row lines up. */
 input[type=range]{-webkit-appearance:none;appearance:none;width:260px;flex:none;height:4px;border-radius:4px;background:#3a3836;outline:0}

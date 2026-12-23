@@ -92,6 +92,46 @@ function homeActive() {
 // Copy of Home's wallpaper, positioned so it lines up with the Home webview (numbers come from Home).
 let WP = null;
 let wpHasImg = false;
+let ambKey = '';
+let ambUrl = '';
+function hexZero(hex) {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '');
+  return m ? 'rgba(' + parseInt(m[1], 16) + ',' + parseInt(m[2], 16) + ',' + parseInt(m[3], 16) + ',0)' : 'transparent';
+}
+function ambientUrl(base, g, st, st3) {
+  const key = base + '|' + g.join(',') + '|' + st + '|' + st3;
+  if (key === ambKey && ambUrl) return ambUrl;
+  ambKey = key;
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const x = c.getContext('2d');
+  x.fillStyle = base;
+  x.fillRect(0, 0, S, S);
+  const p1 = parseFloat(st) || 72;
+  const p3 = parseFloat(st3) || 75;
+  const blobs = [
+    [0.54, 0.52, 0.35, 0.35, g[2], p3],
+    [0.24, 0.76, 0.50, 0.45, g[1], p1],
+    [0.68, 0.28, 0.45, 0.40, g[0], p1],
+  ];
+  for (const [cx, cy, rw, rh, col, pct] of blobs) {
+    x.save();
+    x.translate(cx * S, cy * S);
+    x.scale(1, rh / rw);
+    const r = rw * S * (pct / 100);
+    const gr = x.createRadialGradient(0, 0, 0, 0, 0, r);
+    gr.addColorStop(0, col);
+    gr.addColorStop(1, hexZero(col));
+    x.fillStyle = gr;
+    x.beginPath();
+    x.arc(0, 0, r, 0, Math.PI * 2);
+    x.fill();
+    x.restore();
+  }
+  ambUrl = 'url("' + c.toDataURL('image/png') + '")';
+  return ambUrl;
+}
 function applyWp(p) {
   if (!p || typeof p.W !== 'number') return;
   WP = p;
@@ -110,12 +150,18 @@ function applyWp(p) {
   c.style.width = (1.4 * p.W) + 'px';
   c.style.height = (1.4 * p.H) + 'px';
   c.style.transform = 'translate3d(' + p.px + 'px,' + p.py + 'px,0)';
-  // Home's image wallpaper: sent only when it changes ('img' present); blur follows Home's blur setting.
-  if ('img' in p) {
-    wpHasImg = !!p.img;
-    c.style.backgroundImage = p.img ? 'url("' + p.img + '")' : '';
-    c.style.backgroundSize = p.img ? 'cover' : '';
-    c.style.backgroundPosition = p.img ? 'center' : '';
+  if ('img' in p) wpHasImg = !!p.img;
+  if (wpHasImg) {
+    if ('img' in p) {
+      c.style.backgroundImage = 'url("' + p.img + '")';
+      c.style.backgroundSize = 'cover';
+      c.style.backgroundPosition = 'center';
+    }
+  } else {
+    const base = p.light ? '#eadfd2' : '#11100f';
+    c.style.backgroundImage = ambientUrl(base, p.g, p.st, p.st3);
+    c.style.backgroundSize = '100% 100%';
+    c.style.backgroundPosition = 'center';
   }
   c.style.filter = wpHasImg && p.bl ? 'blur(' + p.bl + 'px)' : '';
   $('expc').style.background = p.exp;
