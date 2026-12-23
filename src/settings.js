@@ -110,8 +110,17 @@ confirmBtn('cs', 'cmd_clear_space_data', 'Clear');
 
 invoke('get_state').then((s) => { S = s; paint(); });
 T.event.listen('state', (e) => { S = e.payload; paint(); });
+// Theme: Dark and Light are saved in Home's settings, so Home, the strip and the find bar follow them.
+function paintTheme(light) {
+  document.querySelectorAll('#theme button[data-v]').forEach((b) => b.classList.toggle('on', (b.dataset.v === 'light') === light));
+}
+document.querySelectorAll('#theme button[data-v]').forEach((b) => b.addEventListener('click', () => {
+  const light = b.dataset.v === 'light';
+  invoke('cmd_home_patch', { patch: { light } }).then(() => paintTheme(light)).catch(() => {});
+}));
 invoke('home_init').then((h) => {
   const s = h.settings;
+  paintTheme(!!s.light);
   $('blur').value = s.blur; $('exposure').value = s.exposure; $('opacity').value = s.opacity;
 }).catch(() => {});
 
