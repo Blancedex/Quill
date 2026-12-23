@@ -91,6 +91,26 @@ function chip(t, active) {
 let lastTabsKey = '';
 let lastActiveShown = null;
 let wasHoriz = null;
+let wasHome = null;
+function syncChip(c, t, active) {
+  c.className = 'chip' + (active ? ' active' : '') + (t.asleep ? ' asleep' : '') + (t.loading ? ' loading' : '');
+  const title = t.url === HOME ? 'Home' : (t.title || shown(t.url));
+  if (c.getAttribute('aria-label') !== title) c.setAttribute('aria-label', title);
+  const tn = c.querySelector('.t');
+  if (tn && tn.textContent !== title) tn.textContent = title;
+  const x = c.querySelector('.x');
+  let sd = c.querySelector('.sleepdot');
+  if (t.asleep && !sd) {
+    sd = document.createElement('span');
+    sd.className = 'sleepdot';
+    c.insertBefore(sd, x);
+  } else if (!t.asleep && sd) {
+    sd.remove();
+  }
+  const wantHome = t.url === HOME;
+  const f = c.querySelector('.fav');
+  if (f && f.classList.contains('home') !== wantHome) f.replaceWith(favNode(t));
+}
 function render() {
   if (!S) return;
   const horizontal = S.layout === 'horizontal';
@@ -103,7 +123,24 @@ function render() {
     const tkey = JSON.stringify(S.tabs.map((t) => [t.id, t.title, t.url, t.loading, t.asleep]));
     if (tkey !== lastTabsKey || wasHoriz !== horizontal) {
       lastTabsKey = tkey;
-      $('tabs').replaceChildren(...S.tabs.map((t) => chip(t, t.id === S.active_tab)));
+      const host = $('tabs');
+      const byId = new Map();
+      for (const el of host.children) byId.set(el.dataset.id, el);
+      const next = S.tabs.map((t) => {
+        const key = String(t.id);
+        let el = byId.get(key);
+        if (el) {
+          syncChip(el, t, t.id === S.active_tab);
+          byId.delete(key);
+        } else {
+          el = chip(t, t.id === S.active_tab);
+        }
+        return el;
+      });
+      for (const el of byId.values()) el.remove();
+      next.forEach((el, idx) => {
+        if (host.children[idx] !== el) host.insertBefore(el, host.children[idx] || null);
+      });
     } else if (lastActiveShown !== S.active_tab) {
       const activeStr = String(S.active_tab);
       for (const el of $('tabs').children) el.classList.toggle('active', el.dataset.id === activeStr);
@@ -113,6 +150,13 @@ function render() {
 
   const t = activeTab();
   const home = !t || t.url === HOME;
+  if (wasHome === false && home && !open) {
+    const pill = $('pill');
+    pill.classList.add('swap');
+    void pill.offsetWidth;
+    requestAnimationFrame(() => pill.classList.remove('swap'));
+  }
+  wasHome = home;
   document.body.classList.toggle('home', home);
   document.body.classList.toggle('page', !home);
   if (!open) $('urltext').textContent = t ? shown(t.url) : '';

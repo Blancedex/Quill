@@ -20,19 +20,21 @@ html, body { height: 100%; background: var(--chrome); color: var(--fg);
 body.home { background: var(--base); }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 
-/* Wallpaper copy: same pre-baked ambient texture or image as Home's #wp, positioned by strip.js. */
-#wpc { position: fixed; z-index: 0; display: none; opacity: var(--wo, 1); contain: strict; background: var(--base); background-size: 100% 100%; }
-#expc { position: fixed; inset: 0; z-index: 0; display: none; pointer-events: none; contain: strict; }
-body.home #wpc, body.home #expc { display: block; }
-#grc { position: fixed; inset: 0; z-index: 0; display: none; pointer-events: none; opacity: .06; background-repeat: repeat; contain: strict; }
-body.home #grc { display: block; }
+/* Wallpaper copy: keep mounted in GPU memory across tab switches (visibility/opacity instead of display:none). */
+#wpc { position: fixed; z-index: 0; visibility: hidden; opacity: 0; pointer-events: none; contain: strict; background: var(--base); background-size: 100% 100%; transition: opacity .22s ease; }
+#expc { position: fixed; inset: 0; z-index: 0; visibility: hidden; opacity: 0; pointer-events: none; contain: strict; transition: opacity .22s ease; }
+body.home #wpc { visibility: visible; opacity: var(--wo, 1); }
+body.home #expc { visibility: visible; opacity: 1; }
+#grc { position: fixed; inset: 0; z-index: 0; visibility: hidden; opacity: 0; pointer-events: none; background-repeat: repeat; contain: strict; transition: opacity .22s ease; }
+body.home #grc { visibility: visible; opacity: .06; }
 
 #strip { position: relative; z-index: 1; display: flex; flex-direction: column; height: 100%; }
 body.page #strip, body.open #strip { box-shadow: inset 0 -1px 0 var(--line); }
 
 /* Bars: transparent on Home; on a website, or on Home with the pill open, the toolbar is solid and
-   the tab row is darker than it (requested by the user; the mockup itself has one colour). */
-body { --bar: transparent; --tabbar: transparent; }
+   the tab row is darker than it. Alpha-0 versions of --bar/--tabbar prevent fading through black. */
+body { --bar: rgba(24, 23, 22, 0); --tabbar: rgba(18, 17, 16, 0); }
+:root[data-theme="light"] body { --bar: rgba(242, 236, 228, 0); --tabbar: rgba(221, 211, 198, 0); }
 body.page, body.open { --bar: #181716; --tabbar: #121110; }
 :root[data-theme="light"] body.page, :root[data-theme="light"] body.open { --bar: #f2ece4; --tabbar: #ddd3c6; }
 body.snap #pillbox, body.resizing #pillbox { transition: none !important; }
@@ -78,13 +80,14 @@ body.page .chip.active, body.open .chip.active { background: var(--bar); }
 body { --pl: 112px; --pr: 250px; }
 body.h { --pr: 104px; }
 #pillbox { position: absolute; top: 6px; height: 28px; left: calc(50% - min(210px, 22vw)); width: min(420px, 44vw);
-  border-radius: 99px; background: var(--hov); contain: layout style;
+  border-radius: 99px; background: var(--hov); contain: layout style; will-change: left, width;
   transition: left .34s cubic-bezier(.22, 1, .36, 1), width .34s cubic-bezier(.22, 1, .36, 1), box-shadow .25s, background .2s; }
 body.page #pillbox, body.open #pillbox { left: var(--pl); width: calc(100% - var(--pl) - var(--pr)); }
 body.page #pillbox { background: var(--pill); box-shadow: inset 0 0 0 1px var(--line); }
 body.open #pillbox { background: var(--pill); box-shadow: inset 0 0 0 1px var(--line), 0 0 0 3px var(--glow); }
 #pill { position: absolute; inset: 0; padding: 0 12px; border-radius: 99px; color: var(--mut); display: flex; align-items: center; justify-content: center; gap: 8px; transition: opacity .2s ease; }
 #pill:hover { color: var(--fg); }
+#pill.swap { opacity: 0; transition: none; }
 body.page #pill { justify-content: flex-start; }
 body.open #pill { opacity: 0; pointer-events: none; }
 .si { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; flex: none; display: none; }

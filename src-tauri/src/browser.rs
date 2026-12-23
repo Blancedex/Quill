@@ -407,6 +407,17 @@ fn layout_pass(app: &AppHandle, include_edges: bool) {
 
 /// Make sure the active tab has a webview (tabs load lazily), then lay out and refresh the UI.
 pub fn sync(app: &AppHandle) {
+    // Mark an already-created active tab (like Home) awake BEFORE push_state so the strip
+    // receives one clean snapshot instead of rebuilding tabs twice (asleep -> awake mid-animation).
+    with(app, |m| {
+        if let Some((tab, _)) = m.active_tab_with_space() {
+            if app.get_webview(&label_of(&tab)).is_some() {
+                m.awake.insert(tab.id);
+                m.slept.remove(&tab.id);
+                m.last_active.insert(tab.id, Instant::now());
+            }
+        }
+    });
     // The tab strip hears about the new active tab before the page under it changes (B30: the page
     // showed Home while the strip still showed the old tab for a moment).
     push_state(app);
@@ -613,6 +624,10 @@ pub fn open_tab(app: &AppHandle, url: String) {
         let sp = m.space_mut();
         sp.tabs.push(Tab { id, url, title, loading: !is_home });
         sp.active = Some(id);
+        if is_home {
+            m.awake.insert(id);
+            m.last_active.insert(id, Instant::now());
+        }
         m.save();
     });
     sync(app);

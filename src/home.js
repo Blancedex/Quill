@@ -622,7 +622,7 @@
     } catch (_) {}
   }
   setInterval(() => { if (!document.hidden) refresh(); }, 20000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); refresh(); wpSync(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); refresh(); } });
 
   // ---------- pomodoro (runs off an end time, so it stays right while the page is hidden) ----------
   function pomoUpd() {
