@@ -396,7 +396,9 @@ fn create_tab_webview(app: &AppHandle, tab: &Tab, space_id: &str) -> tauri::Resu
 
     // Quill's own pages (quill://history and so on) are local webviews, like Home.
     if let Some(page) = tab.url.strip_prefix("quill://") {
-        let builder = WebviewBuilder::new(tab_label(tab.id), WebviewUrl::App(format!("pages.html?p={page}").into()))
+        // The full Settings page is the Settings overlay's own page, wider, in a tab.
+        let src = if page == "settings" { "settings.html?full=1".to_string() } else { format!("pages.html?p={page}") };
+        let builder = WebviewBuilder::new(tab_label(tab.id), WebviewUrl::App(src.into()))
             .background_color(PAGE_BG);
         return window.add_child(
             builder,
@@ -981,6 +983,7 @@ pub fn menu_action(app: &AppHandle, id: &str) {
         "new_tab" => open_tab(&a, HOME_URL.to_string()),
         "history" | "bookmarks" | "downloads" | "extensions" => open_page_tab(&a, &id),
         "open_location" => open_urlbar(&a),
+        "find" => find_in_page(&a),
         "close_tab" => close_active_tab(&a),
         "bookmark" => toggle_bookmark(&a),
         "reload" => reload(&a),
@@ -1443,7 +1446,7 @@ fn open_page_tab(app: &AppHandle, name: &str) {
 /// The active tab becomes another of Quill's pages, in place (the page's own navigation).
 #[tauri::command]
 pub async fn cmd_go_page(app: AppHandle, name: String) {
-    if !matches!(name.as_str(), "history" | "bookmarks" | "downloads" | "extensions") {
+    if !matches!(name.as_str(), "history" | "bookmarks" | "downloads" | "extensions" | "settings") {
         return;
     }
     let Some(id) = with(&app, |m| m.active_tab_id()) else { return };
@@ -1461,6 +1464,26 @@ pub async fn cmd_go_page(app: AppHandle, name: String) {
     }
     forget(&tab_label(id));
     sync(&app);
+}
+
+/// The gear: open the full Settings page in a new tab (the overlay's "Open full settings menu" does the same).
+#[tauri::command]
+pub async fn cmd_open_full_settings(app: AppHandle) {
+    close_overlay(&app, "settings");
+    open_tab(&app, "quill://settings".to_string());
+}
+
+/// Ctrl+F: open the find bar in the active page (remote pages have it from inject.js).
+/// Home and Quill's own pages have no find bar yet, so the call does nothing there.
+fn find_in_page(app: &AppHandle) {
+    if let Some(id) = with(app, |m| m.active_tab_id()) {
+        if let Some(wv) = app.get_webview(&tab_label(id)) {
+            // The bar follows Quill's own light/dark choice, which Home sends with the wallpaper numbers.
+            let light = wp_store().lock().unwrap().get("light").and_then(|v| v.as_bool()).unwrap_or(false);
+            let theme = if light { "light" } else { "dark" };
+            let _ = wv.eval(format!("window.__qFind&&window.__qFind('{theme}')"));
+        }
+    }
 }
 
 #[allow(dead_code)]
