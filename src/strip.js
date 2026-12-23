@@ -161,10 +161,6 @@ function short(url) {
     return u.host.replace(/^www\./, '') + (u.pathname === '/' ? '' : u.pathname.replace(/\/$/, ''));
   } catch (_) { return url; }
 }
-function snapPill() {
-  document.body.classList.add('snap');
-  requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('snap')));
-}
 function pushSuggest() {
   const r = rows();
   if (!open || !r.length) { lastSug = ''; invoke('cmd_suggest_hide'); return; }
@@ -203,6 +199,12 @@ function openBar() {
   hint();
   v.focus();
   v.select();
+  // Typing mode has to start on its own. The input can lose focus while the pill is still
+  // opening, so take it back on the next frames until it sticks.
+  const grab = () => { if (open && document.activeElement !== v) { v.focus(); v.select(); } };
+  requestAnimationFrame(grab);
+  setTimeout(grab, 60);
+  setTimeout(grab, 200);
   query();
 }
 function closeBar() {
@@ -237,6 +239,9 @@ $('urlin').addEventListener('keydown', (e) => {
 $('urlin').addEventListener('blur', () => { clearTimeout(closeT); closeT = setTimeout(() => { if (!document.hasFocus()) closeBar(); }, 60); });
 $('urlin').addEventListener('focus', () => clearTimeout(closeT));
 $('pill').addEventListener('click', openBar);
+// If the strip loses window focus while the bar is open (a click went to the page), close it.
+// A click that the bar's own input already handles is covered by the input's blur above.
+addEventListener('blur', () => { if (open) setTimeout(() => { if (open && !document.hasFocus()) closeBar(); }, 60); });
 T.event.listen('urlbar', () => openBar());
 
 $('back').addEventListener('click', () => invoke('cmd_back'));
@@ -277,10 +282,8 @@ function onState(s) {
   const was = activeTab();
   S = s;
   const now = activeTab();
-  // A different tab (or none): snap the pill to its new width, no slide across the window.
-  if (open && (!was || !now || was.id !== now.id)) { snapPill(); closeBar(); }
-  // The address was used on the same tab: close with the normal contraction, do not snap.
-  else if (open && (!was || !now || was.url !== now.url)) { closeBar(); }
+  // Another tab, or the address was used: close with the normal contraction (no snap).
+  if (open && (!was || !now || was.id !== now.id || was.url !== now.url)) closeBar();
   render();
 }
 invoke('get_state').then(onState);
