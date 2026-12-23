@@ -392,6 +392,17 @@ fn create_tab_webview(app: &AppHandle, tab: &Tab, space_id: &str) -> tauri::Resu
     );
     }
 
+    // Quill's own pages (quill://history and so on) are local webviews, like Home.
+    if let Some(page) = tab.url.strip_prefix("quill://") {
+        let builder = WebviewBuilder::new(tab_label(tab.id), WebviewUrl::App(format!("pages.html?p={page}").into()))
+            .background_color(PAGE_BG);
+        return window.add_child(
+            builder,
+            LogicalPosition::new(side, top),
+            LogicalSize::new((w - side - RESIZE_W).max(1.0), (h - top - RESIZE_W).max(1.0)),
+        );
+    }
+
     let url: Url = tab
         .url
         .parse()
@@ -585,7 +596,7 @@ pub fn cycle_tab(app: &AppHandle, delta: isize) {
 pub fn navigate_current(app: &AppHandle, url: Url) {
     let active = with(app, |m| m.active_tab_with_space());
     match active {
-        Some((tab, _)) if tab.url == HOME_URL => leave_home(app, tab.id, url.to_string()),
+        Some((tab, _)) if tab.url == HOME_URL || tab.url.starts_with("quill://") => leave_home(app, tab.id, url.to_string()),
         Some((tab, _)) => match app.get_webview(&tab_label(tab.id)) {
             Some(wv) => {
                 let _ = wv.navigate(url);
@@ -621,6 +632,11 @@ fn leave_home(app: &AppHandle, old: u64, url: String) {
     // Create and show the new page first, then drop the old Home webview, so there is
     // never a moment with nothing on screen.
     sync(app);
+    // A page tab (quill://...) has its own webview: close it, it is no longer in use.
+    if let Some(wv) = app.get_webview(&tab_label(old)) {
+        let _ = wv.close();
+    }
+    forget(&tab_label(old));
     // Home is persistent: layout() hides it once the new page is on screen.
     let _ = old;
 }
@@ -961,7 +977,7 @@ pub fn menu_action(app: &AppHandle, id: &str) {
     let id = id.to_string();
     bg(app, move |a| match id.as_str() {
         "new_tab" => open_tab(&a, HOME_URL.to_string()),
-        "history" | "bookmarks" | "downloads" => show_home_panel(&a, &id),
+        "history" | "bookmarks" | "downloads" | "extensions" => open_page_tab(&a, &id),
         "open_location" => open_urlbar(&a),
         "close_tab" => close_active_tab(&a),
         "bookmark" => toggle_bookmark(&a),
@@ -1417,6 +1433,35 @@ pub fn open_settings(app: &AppHandle) {
 }
 
 /// Open a side panel on the Home page (History, Bookmarks, Downloads, Extensions).
+/// Open one of Quill's pages (History, Bookmarks, Downloads, Extensions) in a new tab.
+fn open_page_tab(app: &AppHandle, name: &str) {
+    open_tab(app, format!("quill://{name}"));
+}
+
+/// The active tab becomes another of Quill's pages, in place (the page's own navigation).
+#[tauri::command]
+pub async fn cmd_go_page(app: AppHandle, name: String) {
+    if !matches!(name.as_str(), "history" | "bookmarks" | "downloads" | "extensions") {
+        return;
+    }
+    let Some(id) = with(&app, |m| m.active_tab_id()) else { return };
+    let mut chars = name.chars();
+    let title: String = chars.next().map(|f| f.to_uppercase().collect::<String>() + chars.as_str()).unwrap_or_default();
+    with(&app, |m| {
+        if let Some(t) = m.find_tab_mut(id) {
+            t.url = format!("quill://{name}");
+            t.title = title;
+        }
+        m.save();
+    });
+    if let Some(wv) = app.get_webview(&tab_label(id)) {
+        let _ = wv.close();
+    }
+    forget(&tab_label(id));
+    sync(&app);
+}
+
+#[allow(dead_code)]
 fn show_home_panel(app: &AppHandle, name: &str) {
     let name = name.to_string();
     if with(app, |m| m.active_is_home()) {
@@ -1451,7 +1496,7 @@ pub async fn cmd_open_settings(app: AppHandle) {
 pub async fn cmd_menu_action(app: AppHandle, id: String) {
     close_overlay(&app, "menu");
     match id.as_str() {
-        "history" | "bookmarks" | "downloads" | "extensions" => show_home_panel(&app, &id),
+        "history" | "bookmarks" | "downloads" | "extensions" => open_page_tab(&app, &id),
         "settings" => open_settings(&app),
         "clear_data" => clear_space_data(&app),
         other => menu_action(&app, other),
